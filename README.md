@@ -38,12 +38,33 @@
 ```
 
 **解决的核心痛点**：
-- 市面电子价签主控碎片化严重（TI CC2640R2F / 泰凌 TLSR8359 / 昂瑞微 OM6626B），屏幕尺寸与驱动 IC 各异；本项目统一抽象了 **M3C 蓝牙事务协议** 与 **XL3N 刷图/相册协议**，做到**同一份配置网页、同一个网关管理全部平台**。
-- 彻底杜绝共享硬编码 MAC 冲突：所有新固件均**动态读取芯片出厂地址或从 Flash UID 派生**，刷多块屏互不冲突。
-- 严格保护原厂校准与用户数据：刷写/运行时均划定保留扇区，避免误擦 `CCFG`、`CPFT`、`NVDS`、MAC 页与板级配置。
+- **多芯片 / 多屏幕碎片化**：市面电子价签主控各异（TI CC2640R2F / 泰凌 TLSR8359 / 昂瑞微 OM6626B），屏幕尺寸与驱动 IC 不同；本项目统一抽象了 **M3C 蓝牙事务协议** 与 **XL3N 刷图/相册协议**，做到**同一份配置网页、同一个网关管理全部平台**。
+- **多屏幕协同与集中控制**：通过单台 ESP32-S3 网关即可同时管理多块不同尺寸与芯片的屏幕，统一分发和风天气、自动校时、共享字段与模板，实时监控各屏蓝牙 RSSI、电量、温度与刷新回执；接入可选 VPS 后还支持**跨网关多站点集中管理与共享布局**。
+- **远程调用、显示与控制**：内置标准化 **REST API / OpenAPI / MCP 工具定义**，支持外部脚本、自动化系统或 AI 客户端（如 Muse）远程写入日程、通知与字段、查询屏幕状态、按需下发预渲染画面或切换显示模式；即便外网断开，本地网关与标签仍可自主运行。
+- **无冲突动态 MAC 与数据保护**：彻底杜绝共享硬编码 MAC 冲突，所有新固件均**动态读取芯片出厂地址或从 Flash UID 派生**；刷写与运行时严格保护 `CCFG`、`CPFT`、`NVDS`、MAC 页与板级配置，避免误擦变砖。
 
 > **新手快速部署**：请直接阅读 **[QUICKSTART.zh-CN.md](QUICKSTART.zh-CN.md)**  
 > **现成通用固件**：直接前往 **[releases/](releases/README.md)**（约 3.8 MB，含 SHA-256 校验与统一配置网页）
+
+---
+
+### 📸 效果展示与实机图集
+
+> **实机全家福**：涵盖汉朔 M3（`212×104` / `250×122`）、智控 `ZKC21V-N`（`250×122`）、汉朔 XL3N 4.2" 天气预报板与 4.2" 农历月历/进度条仪表盘同时运行效果。
+
+![实机全家福：多型号黑白红墨水屏价签同时运行](docs/images/hardware-showcase.jpg)
+
+#### 模板设计语言与字体对比（纯黑/白/红三色真实像素）
+
+| 101 套内置版式风格示例（瑞士海报 / 圆角 Bento / 复古刊物） | 加粗点阵与 `DIN` / `Round` 大号数字对比 |
+| :---: | :---: |
+| ![模板风格展示](docs/images/templates-showcase.png) | ![字体与大号数字对比](docs/images/font-comparison.png) |
+
+#### ESP32-S3 局域网管理端（可视化编辑器 & 和风天气调度）
+
+| 2.13" 高分屏自由画布编辑器 | 4.2" 三色自由画布编辑器 | 和风天气接口频率与闲时降频控制 |
+| :---: | :---: | :---: |
+| ![2.13寸模板编辑器](docs/images/editor-250.png) | ![4.2寸模板编辑器](docs/images/editor-400.png) | ![和风天气调度配置](docs/images/weather-config.png) |
 
 ---
 
@@ -148,6 +169,7 @@
 ├── om6626/                    # OM6626B（智控 ZKC21V / ZKC42V）固件源码、SWD 刷写与 LUT 实验
 ├── font-lab/                  # 点阵字体生成与对比实验（SIL OFL 1.1 字体与许可）
 ├── docs/exports/              # 接口白皮书导出件（HTML / PDF）
+├── docs/images/               # 实机照片与管理端/模板截图
 ├── esp32-clock-test/          # 早期 ESP32 驱动 M3 时钟原型
 ├── esp32-gateway-test/        # 早期 ESP32 蓝牙发图测试原型
 └── src/ tools/ platformio.ini # 早期 M3N 外接 ESP32 驱屏实验
@@ -179,7 +201,15 @@
 - **Ring 2 — ESP32 / ESP32-S3 Gateway (`GPL-3.0-or-later`)**: Automatic BLE time sync, direct QWeather integration (no VPS required), BLE RSSI monitoring, and a built-in LAN visual template editor with **101 presets** across 3 resolutions.
 - **Ring 3 — Optional Self-Hosted VPS / MCP API (`AGPL-3.0-or-later`)**: Multi-gateway management, SQLite plan/ACK persistence, OpenAPI specification, shared layouts, pre-rendered frames, and AI/MCP client integration.
 
+**Core Problems Solved**:
+- **Fragmented MCUs & Panels**: Unified M3C & XL3N BLE protocols let one web tool and one gateway drive `CC2640R2F`, `TLSR8359`, and `OM6626B` tags across 2.13" and 4.2" BWR panels.
+- **Multi-Display Coordination & Centralized Control**: One ESP32-S3 gateway orchestrates multiple tags (shared weather, auto time sync, RSSI/battery/temperature telemetry, and ACK tracking); an optional VPS extends this to cross-gateway multi-site control and shared templates.
+- **Remote Invocation, Rendering & Control**: Standardized REST API, OpenAPI spec, and MCP tool definitions allow scripts, automation platforms, or AI agents (e.g., Muse) to remotely push schedules, update fields, query device state, and render frames — while tags keep running autonomously offline.
+- **Zero MAC Collisions & Safe Flash Handling**: All new firmware dynamically reads factory MACs or derives stable addresses from Flash UID, while preserving calibration and user data sectors.
+
 For step-by-step setup, see **[QUICKSTART.zh-CN.md](QUICKSTART.zh-CN.md)** (Chinese). For ready-to-flash generic binaries and the single-file Web Bluetooth configurator, see **[releases/README.md](releases/README.md)**.
+
+![Hardware Showcase](docs/images/hardware-showcase.jpg)
 
 ### 🖥️ 2. Supported Hardware Matrix
 

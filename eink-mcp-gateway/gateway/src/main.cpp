@@ -545,7 +545,7 @@ m3local::Example identifyExample(const TagClockStatus &status, const m3local::Ba
 bool pinClockBase(const DisplayConfig &d,TagClockState &tag,bool dryRun=false);
 bool enableLocalWeather(const DisplayConfig &d,TagClockState &tag);
 String lineVersion(const DisplayConfig &d,const TagClockState &tag);
-const char *applyClockLines(const DisplayConfig &d,TagClockState &tag,const ManagementCommand &cmd);
+const char *applyClockLines(const DisplayConfig &d,TagClockState &tag,const ManagementCommand &cmd,bool *samePixels=nullptr);
 bool confirmedClockCard(const DisplayConfig &d,const TagClockState &tag,uint8_t *card);
 
 bool previousWeatherGrant(const DisplayConfig &d,const TagClockState &tag) {
@@ -705,12 +705,21 @@ void managementSnapshot();
 void saveClockSample(const DisplayConfig &,TagClockState &,const TagClockStatus &,time_t);
 // A digest proves a supplied copy matches. Never use it to reconstruct pixels.
 // Keep this explicit: identical pixels may carry different field bindings.
+// A re-enrolled local tag may still carry the stock classic card under
+// its canvas. Require an explicit recovery request, never infer field IDs.
+bool stockCanvasBase(const DisplayConfig &d,const DisplayState &s){
+    const auto &t=s.tag.status;
+    const auto *c=screen::classic(t.width,t.height);
+    return d.localOnly && c && s.tag.cloudGrant.isEmpty() && !s.tag.pinned && !s.tag.lines &&
+        t.activeCardCrc==frameCrc(c->initial,c->bytes);
+}
 bool canMatchCanvas(const DisplayConfig &d,const DisplayState &s){
     const auto &tag=s.tag;
     const auto &t=tag.status;
     if(!d.enabled || !d.tagClock || !t.valid || !t.digestAvailable || t.view!=2 ||
        (t.flags&7)!=1 || !(t.sensorFlags&32) || !t.generation || tag.inspect ||
-       !tag.pendingWeather.isEmpty() || !tag.cloudGrant.startsWith("wx|") || verifiedCanvas(s))return false;
+       !tag.pendingWeather.isEmpty() || (!tag.cloudGrant.startsWith("wx|") && !stockCanvasBase(d,s)) ||
+       verifiedCanvas(s))return false;
     const auto *c=screen::classic(t.width,t.height);
     auto normal=t.style;
     normal[29]=0;
@@ -747,6 +756,8 @@ const char *matchCanvas(const DisplayConfig &d,DisplayState &s,const ManagementC
     if(!stageArt(path+".match",h,json))return "副本保存失败，未写屏";
     if(LittleFS.exists(path+".next") && !LittleFS.remove(path+".next"))
         return "清理上次草稿失败，请重新核对";
+    if(stockCanvasBase(d,s) && !saveClockGrant(d,tag,"wx|initial|canvas"))
+        return "无法保存本地绑定，未写屏";
     if(!LittleFS.rename(path+".match",path))return "副本保存失败，未写屏";
     tag.status=fresh;
     s.updated=time(nullptr);
@@ -762,12 +773,15 @@ const char *applyCanvas(const DisplayConfig &d,DisplayState &s,const ManagementC
     const auto &t=tag.status;
     const auto *c=screen::classic(t.width,t.height);
     const bool own=ownCanvas(s);
+    const bool recover=!own && d.localOnly && canMatchCanvas(d,s) &&
+        !strcmp(cmd.address,d.address) && (cmd.forceTemplate || (restore && cmd.takeLocal && cmd.lineCrc==t.canvasCrc)) &&
+        (stockCanvasBase(d,s) || tag.cloudGrant.startsWith("wx|initial|") || tag.pinned);
     const bool take=!restore && cmd.takeLocal && cloudOwnsClock(d,tag);
     if(t.valid && cmd.lineVersion!=lineVersion(d,tag))return "标签版本已更新，草稿仍保留，请核对后再应用";
     if (!panelReady || !fsReady || !d.enabled || !d.tagClock || !t.valid || !c || tag.inspect ||
         !tag.pendingWeather.isEmpty() ||
-        (!take && !tag.cloudGrant.startsWith("wx|")) || (restore&&!own) ||
-        (!own && ((!take && !localWeatherGrant(d,tag)) || t.view || t.styleCrc!=frameCrc(c->style,32))))
+        (!recover && !take && !tag.cloudGrant.startsWith("wx|")) || (restore&&!own&&!recover) ||
+        (!own && !recover && ((!take && !localWeatherGrant(d,tag)) || t.view || t.styleCrc!=frameCrc(c->style,32))))
         return "请确认本地管理权限并重新读取屏幕";
     if(!t.timeKnown)return "请先校时";
 
@@ -776,7 +790,7 @@ const char *applyCanvas(const DisplayConfig &d,DisplayState &s,const ManagementC
     TagClockTransfer tx;
     tx.expected=&identity;
     tx.restoreClassic=restore;
-    tx.allowPartial=own && !restore;
+    tx.allowPartial=own && !restore && !cmd.forceTemplate;
     const String path=artPath(d);
     std::unique_ptr<uint8_t,decltype(&free)> pixels(nullptr,free);
     if(!restore){
@@ -787,7 +801,7 @@ const char *applyCanvas(const DisplayConfig &d,DisplayState &s,const ManagementC
             !screen::frame(doc.as<JsonObjectConst>(),pixels.get(),t.width) ||
             frameCrc(tx.canvas,tx.canvasBytes)!=cmd.lineCrc)return "画布或预览校验失败，请重新试排";
         auto style=t.style;style[29]=2;
-        if(verifiedCanvas(s) && (t.flags&7)==1 && s.artCrc==cmd.lineCrc){
+        if(!cmd.forceTemplate && verifiedCanvas(s) && (t.flags&7)==1 && s.artCrc==cmd.lineCrc){
             if(s.artLayout!=cmd.clockConfig){
                 ArtHeader same{t.generation,t.activeCardCrc,t.styleCrc,s.artCrc,
                     frameCrc(reinterpret_cast<const uint8_t*>(cmd.clockConfig.c_str()),cmd.clockConfig.length())};
@@ -824,6 +838,8 @@ const char *applyCanvas(const DisplayConfig &d,DisplayState &s,const ManagementC
             return "无法保存经典时钟底图，未写屏";
         tag.lines.reset();
     }
+    if(recover && stockCanvasBase(d,s) && !saveClockGrant(d,tag,"wx|initial|canvas"))
+        return "无法保存本地绑定，未写屏";
     if(restore && !prefs.putULong(stateKey(d,'R').c_str(),t.generation+1))return "无法记录恢复请求";
     connection.stop();
     s.result="refreshing";
@@ -1108,14 +1124,18 @@ void managementSnapshot() {
             if(status.valid && status.view==2){
                 item["canvas_external"]=!ownCanvas(s);
                 if(status.digestAvailable)item["canvas_tag_crc"]=status.canvasCrc;
-                if(canMatchCanvas(d,s))item["canvas_match_version"]=lineVersion(d,s.tag);
+                if(canMatchCanvas(d,s)){
+                    item["canvas_match_version"]=lineVersion(d,s.tag);
+                    item["canvas_restore_available"]=d.localOnly && (stockCanvasBase(d,s) ||
+                        s.tag.cloudGrant.startsWith("wx|initial|") || bool(s.tag.pinned));
+                }
             }
-            if(d.enabled && ownCanvas(s) && !s.tag.inspect){
+            if(d.enabled && (ownCanvas(s) || item["canvas_restore_available"]==true) && !s.tag.inspect){
                 const String ver=lineVersion(d,s.tag);
-                item["layout_version"]=ver;
-                const bool missing=s.artLayout.isEmpty() || !(status.sensorFlags&32);
+                if(ownCanvas(s))item["layout_version"]=ver;
+                const bool missing=!ownCanvas(s) || s.artLayout.isEmpty() || !(status.sensorFlags&32);
                 item["layout_crc"]=missing?0:s.artCrc;
-                item["canvas_missing"]=missing;
+                if(ownCanvas(s))item["canvas_missing"]=missing;
                 const auto *c=screen::classic(status.width,status.height);
                 const auto *base=s.tag.lines?s.tag.lines->original:s.tag.pinned?s.tag.pinned->bytes:c?c->initial:nullptr;
                 static auto *forecast=static_cast<uint8_t *>(ps_calloc(1,1728));
@@ -1659,6 +1679,17 @@ const char *manageDisplay(ManagementCommand &cmd,size_t &firstRead) {
     if(action=="match_canvas")return matchCanvas(activeDisplays[index],displayStates[index],cmd);
     if(action=="manual_full" && displayStates[index].albumHold)return "请先停止轮播并应用单图或模板";
     if(action=="manual_full")return manualFull(activeDisplays[index],displayStates[index]);
+    if(cmd.forceTemplate){
+        const auto &d=activeDisplays[index];
+        const auto &state=displayStates[index];
+        const auto &t=state.tag.status;
+        if(strcmp(cmd.address,d.address) || cmd.takeLocal ||
+           !(d.kind==PanelKind::Xl3 ? d.localOnly : d.tagClock && t.valid &&
+             (ownCanvas(state) || localWeatherGrant(d,state.tag) || (d.localOnly && canMatchCanvas(d,state)))) ||
+           (d.tagClock && ((t.view==2 && t.digestAvailable ? t.canvasCrc : 0)!=cmd.expectedCanvasCrc ||
+             (cmd.restoreClassic && (t.view==2)!=cmd.restoreClassic))))
+            return "目标或原画布已变化，请重新读取模板";
+    }
     if((action=="layout" || action=="canvas") && cmd.clockConfig.indexOf("\"field\"")>=0){
         JsonDocument draft(&assetMemory);
         if(deserializeJson(draft,cmd.clockConfig) || !fields::fits(draft.as<JsonObject>()))
@@ -1687,14 +1718,17 @@ const char *manageDisplay(ManagementCommand &cmd,size_t &firstRead) {
             JsonDocument layout(&assetMemory);
             int8_t sources[5];
             std::unique_ptr<uint8_t,decltype(&free)> card(static_cast<uint8_t*>(ps_malloc(1728)),free);
-            if(!c || !base || !card || !ownCanvas(state) || deserializeJson(layout,cmd.clockConfig) ||
+            if(!c || !base || !card || (!ownCanvas(state) && !cmd.forceTemplate) || deserializeJson(layout,cmd.clockConfig) ||
                !screen::clock(*c,layout.as<JsonObjectConst>(),base,card.get(),sources) ||
                frameCrc(card.get(),c->bytes)!=cmd.lineCrc)return "经典模板校验失败，未写屏";
             const auto *message=applyCanvas(d,state,cmd,true);
             if(!localWeatherGrant(d,tag))return message;
             cmd.lineVersion=lineVersion(d,tag);
         }
-        return applyClockLines(d,tag,cmd);
+        bool samePixels=false;
+        const auto *result=applyClockLines(d,tag,cmd,&samePixels);
+        if(cmd.forceTemplate && !cmd.restoreClassic && samePixels)return manualFull(d,state);
+        return result;
     }
     if (action=="clock_weather" || action=="clock_check" || action=="clock_demo" || action=="clock_warn" || action=="clock_restore" ||
         action=="clock_cloud" || action=="clock_local") {
@@ -2190,7 +2224,7 @@ bool readClockLines(const DisplayConfig &d,int slot,const String &marker,
     return true;
 }
 
-const char *applyClockLines(const DisplayConfig &d,TagClockState &tag,const ManagementCommand &cmd) {
+const char *applyClockLines(const DisplayConfig &d,TagClockState &tag,const ManagementCommand &cmd,bool *samePixels) {
     const auto &s=tag.status;
     const bool take=cmd.takeLocal && cloudOwnsClock(d,tag);
     if (!take && !localWeatherGrant(d,tag)) return "请先核对本地管理权限，已保留原内容";
@@ -2220,7 +2254,10 @@ const char *applyClockLines(const DisplayConfig &d,TagClockState &tag,const Mana
     }
     if ((classic?frameCrc(card+360,900):frameCrc(card,c.bytes))!=cmd.lineCrc)
         return "预览与网关字形不一致，请刷新网页";
-    if (!take && tag.lines && cmd.clockConfig==tag.lines->layout) return "排版未变化，已跳过写入";
+    if (!take && tag.lines && cmd.clockConfig==tag.lines->layout){
+        if(samePixels)*samePixels=s.activeCardCrc==cmd.lineCrc;
+        return "排版未变化，已跳过写入";
+    }
     if (classic && !tag.lines && layout["rows"][0].isNull() && layout["rows"][1].isNull())
         return "两行均保留原样，已跳过写入";
     const int slot=tag.cloudGrant.startsWith("wx|rows1-0:")||tag.cloudGrant.startsWith("wx|rows2-0:")?1:0;
@@ -2239,6 +2276,7 @@ const char *applyClockLines(const DisplayConfig &d,TagClockState &tag,const Mana
     tag.lines=std::move(record);
     tag.pinned=std::move(verified);
     tag.retryAt=0;
+    if(samePixels)*samePixels=s.activeCardCrc==tag.pinned->original;
     return s.activeCardCrc==tag.pinned->original ? "排版已保存，像素相同，无需刷屏" :
            "排版已保存，等待蓝牙核对并更新";
 }
@@ -2524,6 +2562,11 @@ void tagClockStep(const DisplayConfig &display, DisplayState &state) {
     if (tag.inspect || !tag.status.valid || (tag.status.flags & 4) ||
         (!managed && !policyOnly && !ownCanvas(state) && identifyExample(tag.status,tag.pinned.get())==m3local::Example::Unknown))
         syncDue=trusted && tag.forceSync;
+    // Losing time must not permanently hide the recovery controls. This
+    // transfer only sets the clock and never supplies a card or policy.
+    if(display.localOnly && tag.status.valid && tag.status.view==2 && !tag.status.timeKnown &&
+       tag.status.digestAvailable && !(tag.status.flags&4) && !hasCard && !hasPolicy && !testing)
+        syncDue=trusted;
     if (testing) {
         if (managed || !trusted || identifyExample(tag.status,tag.pinned.get())==m3local::Example::Unknown ||
             !m3local::compose(example,cardBytes,tag.pinned ? tag.pinned->bytes : m3local::Initial)) return;
@@ -3039,9 +3082,9 @@ const char *applyBoard(const DisplayConfig &d,DisplayState &s,const ManagementCo
     tx.preferFlash=d.preferFlash;
     tx.betweenBlocks=serviceClockDuringXL3;
     if(!xl3Checksums(file,"",tx.bwCrc,tx.redCrc))return "画面校验失败";
-    tx.forceFull=!s.boardSaved || !xl3Checksums(previous,"",tx.previousBwCrc,tx.previousRedCrc)
+    tx.forceFull=cmd.forceTemplate || !s.boardSaved || !xl3Checksums(previous,"",tx.previousBwCrc,tx.previousRedCrc)
         || tx.redCrc!=tx.previousRedCrc || s.boardPartials>=20;
-    tx.refreshIdentical=false;
+    tx.refreshIdentical=cmd.forceTemplate;
     connection.stop();
     s.result="refreshing";
     managementSnapshot();
@@ -3690,6 +3733,14 @@ void clockStep(const DisplayConfig &display, DisplayState &state, time_t now) {
 }
 
 #if EINK_S3_WEB
+// Resolve the former ID against the currently bound BLE address only.
+String formerCanvasKey(const String &id,const String &address){
+    if(!id.length() || id.length()>64 || id[0]=='-' || address.length()!=17 ||
+       strspn(id.c_str(),"abcdefghijklmnopqrstuvwxyz0123456789-")!=id.length())return {};
+    DisplayConfig prior{id.c_str(),address.c_str(),PanelKind::M3,false};
+    prior.tagClock=true;
+    return stateKey(prior,'T');
+}
 // Read-only recovery. A valid source is not permission to resume field updates.
 bool readCanvasDraft(const String &key,bool staged,JsonDocument &result) {
     if(key.length()!=9 || key[0]!='T' || strspn(key.c_str()+1,"0123456789abcdef")!=8)return false;

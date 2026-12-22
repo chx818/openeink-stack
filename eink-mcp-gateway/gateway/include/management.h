@@ -8,6 +8,8 @@ struct ManagementCommand {
     char previousId[65]{};
     char action[16]{}, id[65]{}, address[18]{}, kind[4]{};
     bool enabled = true, preferFlash = true, dynamicPreview = false;
+    bool forceTemplate=false;
+    uint32_t expectedCanvasCrc=0;
     bool tagClock = false, takeLocal = false, restoreClassic = false;
     bool localOnly = false;  // Ignore VPS frame delivery.
     bool remoteManaged = false;  // Register for telemetry and explicit field subscriptions.
@@ -17,6 +19,7 @@ struct ManagementCommand {
     int pollSeconds = 30;
 };
 
+String formerCanvasKey(const String &id,const String &address);
 bool readCanvasDraft(const String &key,bool staged,JsonDocument &result);
 void startManagement(const String &password);
 bool managementQueued();

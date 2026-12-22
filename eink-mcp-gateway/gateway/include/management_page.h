@@ -226,7 +226,7 @@ constexpr char ManagementPage[] PROGMEM = R"eink(
 <div id="line-versions"></div></div>
 <button id="line-new" class="primary">＋ 自定义模板</button>
 </details>
-<div class="line-actions"><p role="status" id="line-result"></p><button type="button" id="line-fix-weather" hidden>开启所需天气接口</button><button type="button" id="line-reload">重新读取</button><button id="line-store">保存为模板</button><button id="line-save" class="primary" type="button">应用到此屏</button></div>
+<div class="line-actions"><p role="status" id="line-result"></p><button type="button" id="line-fix-weather" hidden>开启所需天气接口</button><button type="button" id="line-reload">重新读取</button><button id="line-store">保存为模板</button><button type="button" id="line-force" hidden>强制应用模板</button><button id="line-save" class="primary" type="button">应用到此屏</button></div>
 <div id="line-tools">
 <button type="button" id="line-mode">自由画布</button>
 <div id="line-freeTools"><select id="line-kind" aria-label="组件类型"></select>
@@ -556,8 +556,16 @@ function lineStatus(){
   if(!editor)return;
   const d=currentLine(),e=editor;
   const stale=!e.device.design&&(d?.layout_version!==e.version||!!d?.canvas_missing!==!!e.device.canvas_missing);
+  const rescue=e.device.rescue;
+  const force=line('force');
+  force.hidden=!(e.device.address&&!e.device.demo&&(!e.device.design||rescue)&&
+    (rescue||e.device.canvas_local||e.device.weather_local_base||(e.c.w===400&&e.device.local_only)));
+  force.disabled=!!(force.hidden||!d||d.address!==e.device.address||stale||!e.valid||e.pending||e.storing||
+    (e.board&&e.c.w!==400&&!d.canvas_capable)||(!e.board&&e.device.noBase)||d.clock_confirming||d.status==='refreshing'||d.gallery_minutes||
+    d.canvas_tag_crc!==e.device.canvas_tag_crc||
+    (rescue&&(!d.canvas_restore_available||d.canvas_match_version!==e.version)));
   if(e.pending){
-    if((stale||e.sameConfirmed)&&d?.layout_version&&d.clock_painted!==false&&!d.clock_confirming&&!d.canvas_missing&&(e.c.w===400?d.local_only:d.canvas_local||d.weather_local_base)&&d.layout_crc===e.visibleCrc&&(e.c.w===400||!!d.canvas_local===e.board)){
+    if((stale||e.sameConfirmed||rescue)&&d?.layout_version&&d.clock_painted!==false&&!d.clock_confirming&&!d.canvas_missing&&(e.c.w===400?d.local_only:d.canvas_local||d.weather_local_base)&&d.layout_crc===e.visibleCrc&&(e.c.w===400||!!d.canvas_local===e.board)){
       e.device=d;e.local=true;e.input={...clone(e.config),version:d.layout_version};e.saved=true;e.pending=e.dirty=false;e.version=d.layout_version;e.original=JSON.stringify(e.config);
       if(e.base)e.input={...e.input,base:btoa(String.fromCharCode(...e.base)),weather:e.weather?btoa(String.fromCharCode(...e.weather)):null,version:e.version};
       initStudio(e);studioUpdate();lineMessage('已核对标签回执，模板与预览一致。');
@@ -3299,20 +3307,22 @@ function addComponent(at){
     insertLayer({widget:[op,8,4,1,0,a,b,0]},at);
   }
 };
-line('save').onclick=async()=>{
-  lineStatus();if(line('save').disabled||!editor)return;
+line('save').onclick=()=>submitTemplate(false);
+line('force').onclick=()=>submitTemplate(true);
+async function submitTemplate(force){
+  lineStatus();if(!editor||line(force?'force':'save').disabled)return;
   const e=editor;
   const native=e.board&&e.c.w!==400;
   const blank=e.items.flatMap((r,i)=>r?.length===0?[i+1]:[]);
   const links=fieldList(e.items,e.board);
   const remote=links.filter(v=>!localKey(v.field));
-  const restore=!e.board&&!!e.device.canvas_local;
-  const take=!e.local&&!restore;
+  const restore=!e.board&&!!(e.device.canvas_local||e.device.rescue);
+  const take=!force&&!e.local&&!restore;
   if(links.some(p=>namedLocal(p.field)&&!Object.hasOwn(myFields,p.field))&&!confirm('部分本机字段尚未创建，暂时保留模板内文字。继续吗？'))return;
   if(links.some(p=>Object.hasOwn(weatherSources,p.field)&&(!Object.hasOwn(latestWeather,p.field)||latestWeather[p.field]==='--'))&&
      !confirm('部分天气数据暂缺，将显示占位符。逐小时、临近降水和空气质量可在本地天气中开启。确认继续？'))return;
   const sourceNote=remote.length?'本地模板将向 VPS 订阅 '+[...new Set(remote.map(p=>p.field))].join('、')+'，发送字段 ID、排版限制和内容摘要。':'';
-  if(!confirm(e.id+' · '+(take?'应用后停止接收 VPS 整图，保留登记和所选全局字段。':restore?'恢复经典时钟，再应用五行设置。':'')+sourceNote+(native?'会覆盖标签唯一的自由画布，暂停经典五行天气。请先导出需要保留的画布。':'')+(e.board?(e.items.length?'将替换整幅画面。':'将清空整块屏幕。'):blank.length?'将清空区域 '+blank.join('、')+'。':'')+'确认应用到此屏？'))return;
+  if(!confirm(e.id+' · '+(force?'强制应用将覆盖当前画面和模板，即使画面相同也会刷新。':'')+(take?'应用后停止接收 VPS 整图，保留登记和所选全局字段。':restore?'恢复经典时钟，再应用五行设置。':'')+sourceNote+(native?'会覆盖标签唯一的自由画布，暂停经典五行天气。请先导出需要保留的画布。':'')+(e.board?(e.items.length?'将替换整幅画面。':'将清空整块屏幕。'):blank.length?'将清空区域 '+blank.join('、')+'。':'')+'确认应用到此屏？'))return;
   e.storing=true;lineStatus();
   try{
     await createDraftFields(e);
@@ -3331,8 +3341,9 @@ line('save').onclick=async()=>{
     }
   }catch(err){lineMessage(err.message,true);return}
   finally{e.storing=false;if(editor===e)lineStatus()}
-  if(editor!==e||!e.valid||e.pending||currentLine()?.layout_version!==e.version)return;
+  if(editor!==e||!e.valid||e.pending||(force?line('force').disabled:currentLine()?.layout_version!==e.version))return;
   const data={action:native?'canvas':'layout',id:e.id,line_version:e.version,line_crc:e.crc,config:e.config};
+  if(force)Object.assign(data,{force_template:true,address:e.device.address,expected_canvas_crc:e.device.canvas_tag_crc??0});
   if(take)data.take_local=true;
   if(restore)data.restore_classic=true;
   e.pending=true;e.started=Date.now();e.deadline=e.started+180000;lineStatus();lineMessage('正在提交…');
@@ -3556,8 +3567,8 @@ async function refresh(){
         lineMessage(s.operation+' · '+Math.floor((Date.now()-e.started)/1000)+' 秒');
       }
       else if(d?.clock_confirming)lineMessage('正在只读核对回执，请勿重复提交。');
-      else if(ours&&!s.busy&&d?.layout_version===e.version&&!d.line_pending&&d.status!=='refreshing'){
-        if(s.operation==='已保存模板，画面相同，跳过传图')e.sameConfirmed=true;
+      else if(ours&&!s.busy&&(d?.layout_version===e.version||e.device.rescue&&!d?.layout_version)&&!d.line_pending&&d.status!=='refreshing'){
+        if(['已保存模板，画面相同，跳过传图','已全刷当前画面，内容未修改','整幅模板已全刷'].includes(s.operation))e.sameConfirmed=true;
         else {e.pending=false;lineMessage(s.operation||'请核对当前模板。',true)}
       }
     }
@@ -3689,22 +3700,44 @@ async function refresh(){
       if(d.canvas_local&&d.layout_version)buttons.append(button('恢复经典五行',()=>{
         if(confirm('恢复之前的经典时钟和五行配置？请先导出自由画布。'))action({action:'classic',id:d.id,line_version:d.layout_version});
       }));
-      if(d.canvas_external)card.append(el('p','画布尚未核对，可在模板编辑中查看网关副本。已暂停旧字段下发和快照共享，保留标签画面。'));
+      if(d.canvas_external)card.append(el('p',d.canvas_match_version?
+        '当前画布缺少匹配的模板。可按原屏幕 ID 找回，或导入原始 JSON。核对一致后恢复字段更新。':
+        '画布尚未核对，已暂停字段下发。请先校时并读取传感器。'));
+      const match=async config=>{
+        if(config?.width!==d.panel_width||config.height!==d.panel_height||!Array.isArray(config.elements))
+          throw Error('请选择同尺寸的网关画布 JSON');
+        const keys=[...new Set(fieldList(config.elements,true).map(x=>x.field))];
+        if(!confirm(d.id+' · 重新核对实屏，只有一致才绑定。'+
+          (keys.length?'恢复更新的字段有 '+keys.join('、')+'。':'')+
+          (d.snapshot_shared?'匹配后沿用此前的预览授权。':'')+'继续吗？'))return;
+        await action({action:'match_canvas',id:d.id,address:d.address,line_version:d.canvas_match_version,
+          line_crc:d.canvas_tag_crc,config});
+      };
+      if(d.canvas_match_version)buttons.append(button('按原 ID 找回模板',async()=>{
+        const old=prompt('输入这块屏之前使用的 ID。只查当前蓝牙地址的本地副本。')?.trim();
+        if(!old)return;
+        try{
+          for(const staged of [0,1]){
+            const r=await fetch('/api/canvas-draft?id='+encodeURIComponent(d.id)+'&previous_id='+encodeURIComponent(old)+'&staged='+staged,{cache:'no-store'});
+            if(r.status===404)continue;
+            if(!r.ok)throw Error('副本读取失败，请稍后重试');
+            const copy=await r.json();
+            if(copy.crc===d.canvas_tag_crc)return await match(copy.config);
+          }
+          throw Error('没有与此屏画面一致的副本。可以导入备份或恢复经典五行。');
+        }catch(error){by('message').textContent=error.message}
+      }));
+      if(d.canvas_restore_available)buttons.append(button('切回经典五行',()=>{
+        if(confirm(d.id+' · 将切换到标签原有的经典卡片并全刷。当前画布没有匹配副本，请先确认无需保留。'))
+          action({action:'classic',id:d.id,address:d.address,line_version:d.canvas_match_version,line_crc:d.canvas_tag_crc,take_local:true});
+      }));
       if(d.canvas_match_version)buttons.append(button('导入匹配副本',()=>{
         const file=document.createElement('input');file.type='file';file.accept='.json,application/json';
         file.onchange=async()=>{
           const f=file.files[0];if(!f)return;
           try{
             if(f.size>32768)throw Error('文件过大');
-            const config=JSON.parse(await f.text());
-            if(config?.width!==d.panel_width||config.height!==d.panel_height||!Array.isArray(config.elements))
-              throw Error('请选择同尺寸的网关画布 JSON');
-            const keys=[...new Set(fieldList(config.elements,true).map(x=>x.field))];
-            if(!confirm(d.id+' · 重新核对实屏，只有一致才绑定。'+
-              (keys.length?'恢复更新的字段有 '+keys.join('、')+'。':'')+
-              (d.snapshot_shared?'匹配后沿用此前的预览授权。':'')+'继续吗？'))return;
-            await action({action:'match_canvas',id:d.id,address:d.address,line_version:d.canvas_match_version,
-              line_crc:d.canvas_tag_crc,config});
+            await match(JSON.parse(await f.text()));
           }catch(error){by('message').textContent=error.message}
         };
         file.click();
@@ -4232,6 +4265,19 @@ async function openDesign(d,c,reason=''){
     const source={width:c.w,rows:[0,1,2,null,null]};
     if(c.w!==400)source.base=btoa(String.fromCharCode(...new Uint8Array(c.n)));
     const device=d?{id:d.id,design:true,target:true,reason:reason+'未载入实屏。可保存到网关模板库，核对后再读取并应用。'}:{id:'设计',design:true};
+    if(d?.canvas_restore_available&&d.canvas_match_version&&c.w===d.clock_width){
+      Object.assign(device,{address:d.address,canvas_tag_crc:d.canvas_tag_crc,rescue:true,
+        reason:'旧画布没有匹配副本。请选择模板后强制应用，或按原 ID 找回。'});
+      source.version=d.canvas_match_version;
+      try{
+        const r=await fetch('/api/layout?id='+encodeURIComponent(d.id),{cache:'no-store'});
+        const base=await r.json();
+        if(r.ok&&base.version===source.version&&base.width===c.w&&base.base){
+          source.base=base.base;source.weather=base.weather;
+        }else device.noBase=true;
+      }catch{device.noBase=true}
+      if(request!==lineRequest)return;
+    }
     showLayout(device,source);line('library').open=true;
     const copies=line('copies');copies.replaceChildren();copies.hidden=true;
     if(d?.draft_key)loadCopies(editor,d);

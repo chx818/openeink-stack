@@ -103,7 +103,11 @@ void getCanvasDraft(){
     if(err)return reply(503,"{}");
     String key;
     for(JsonObjectConst d:data["displays"].as<JsonArrayConst>())
-        if(d["id"]==id && d["tag_clock"]==true){key=d["draft_key"].as<String>();break;}
+        if(d["id"]==id && d["tag_clock"]==true){
+            key=server.hasArg("previous_id")?formerCanvasKey(server.arg("previous_id"),d["address"].as<String>()):
+                d["draft_key"].as<String>();
+            break;
+        }
     data.clear();
     if(!readCanvasDraft(key,server.arg("staged")=="1",data))return reply(404,"{}");
     String output;
@@ -318,6 +322,13 @@ void submit() {
     next.clockSnapshot = data["clock_snapshot"] | "";
     next.takeLocal=data["take_local"]==true;
     next.restoreClassic=data["restore_classic"]==true;
+    if(!data["force_template"].isNull()){
+        if(!data["force_template"].is<bool>() || (data["action"]!="layout" && data["action"]!="canvas") ||
+           !data["expected_canvas_crc"].is<uint32_t>() || !next.address[0])
+            return reply(400,R"({"error":"强制应用需要目标地址和原画布校验值"})");
+        next.forceTemplate=data["force_template"].as<bool>();
+        next.expectedCanvasCrc=data["expected_canvas_crc"].as<uint32_t>();
+    }
     next.lineVersion=data["line_version"] | "";
     if ((data["action"]=="picture" || data["action"]=="gallery" || data["action"]=="match_canvas" || data["action"]=="clock_lines" || data["action"]=="layout" || data["action"]=="canvas") && (!data["line_crc"].is<uint32_t>() ||
         next.lineVersion.isEmpty() || !data["config"].is<JsonObject>())) {

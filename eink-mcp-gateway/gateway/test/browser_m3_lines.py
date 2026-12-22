@@ -229,6 +229,24 @@ SCRIPT=r"""
     showLayout(big,{width:400,version:'x'});openLibrary();
     const sparse=Array.from(line('pro').children,card=>card.querySelector('canvas').toDataURL());
     check(full.length>0&&JSON.stringify(sparse)===JSON.stringify(full),'sparse pro thumbnails match full fonts '+full.length+'/'+sparse.length+' '+Array.from(line('pro').children,(c,i)=>full[i]===sparse[i]?'':c.dataset.preset).filter(Boolean).join(','));
+    window.fetch=oldFetch;sparseFonts=false;for(const [k,v] of savedFonts)fonts.set(k,v);
+    Object.assign(high,{address:'00:11:22:33:44:55',canvas_local:false,local_only:true,canvas_capable:true,
+      clock_width:250,canvas_match_version:'old',canvas_restore_available:true,canvas_tag_crc:123});
+    delete high.layout_version;
+    await refresh();await openDesign(high,geometries[250]);importLayout(native);lineStatus();
+    check(line('save').disabled&&!line('force').hidden&&!line('force').disabled,'external force available');
+    const beforeForce=calls.length;
+    allow=false;await line('force').onclick();check(calls.length===beforeForce,'force cancel');
+    allow=true;high.canvas_tag_crc=124;await refresh();await line('force').onclick();
+    check(line('force').disabled&&calls.length===beforeForce,'changed target blocks force');
+    high.canvas_tag_crc=123;await refresh();await line('force').onclick();
+    const forced=calls.at(-1);
+    check(forced.force_template&&forced.expected_canvas_crc===123&&forced.line_version==='old'&&
+      forced.action==='canvas'&&!forced.take_local&&forced.address===high.address,'explicit force');
+    Object.assign(high,{canvas_local:true,canvas_restore_available:false,layout_version:'new',layout_crc:editor.visibleCrc,
+      clock_painted:true,clock_confirming:false,canvas_tag_crc:editor.crc});
+    await refresh();check(!editor.pending&&!editor.device.design&&!editor.dirty,'force confirmed');
+    await line('force').onclick();check(calls.at(-1).line_version==='new','force unchanged');
     result.textContent='PASS';
   }catch(err){result.textContent='FAIL '+err.message+' '+err.stack}
 })();
