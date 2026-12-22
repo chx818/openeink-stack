@@ -50,7 +50,7 @@
 
 ### 📸 效果展示与实机图集
 
-> **实机全家福**：涵盖汉朔 M3（`212×104` / `250×122`）、智控 `ZKC21V-N`（`250×122`）、汉朔 XL3N 4.2" 天气预报板与 4.2" 农历月历/进度条仪表盘同时运行效果。
+> **实机全家福**：涵盖汉朔 M3（`212×104` / `250×122`）、智控 `ZKC21V-N`（`250×122`）、汉朔 XL3N 4.2" 天气预报板与智控 `ZKC42VM-NA` 4.2" 农历月历/进度条仪表盘同时运行效果。
 
 ![实机全家福：多型号黑白红墨水屏价签同时运行](docs/images/hardware-showcase.jpg)
 
@@ -76,7 +76,7 @@
 | **标签** | 汉朔 Stellar M3（高分版） | 泰凌 `TLSR8359F512ET32` | 2.13" · `250 × 122` | E31A（100 字节 LUT） | BWR 三色 | 512 KiB 片内 | ✅ 稳定版 | [`releases/tlsr8359-m3/`](releases/tlsr8359-m3/) · [`tlsr8359/`](tlsr8359/) |
 | **标签** | 智控 `ZKC21V-N` | 昂瑞微 `OM6626B` (Cortex-M4F) | 2.13" · `250 × 122`（物理 `128 × 250`） | `SSD1680` 兼容（驱动号 `0x5B`） | BWR 三色 | 1 MiB 片内 / 80 KiB SRAM | ✅ SWD 版可用 | [`releases/om6626-zkc21v/`](releases/om6626-zkc21v/) · [`om6626/`](om6626/) |
 | **标签** | 汉朔 `XL3N` 4.2" | TI `CC2640R2F` (Cortex-M3) | 4.2" · `400 × 300` | `HINK-E042A13-A0` | BWR 三色 | 128 KiB 片内 + 512 KiB 外置 NOR（`85 60 13` / `C8 42 13`） | ✅ 稳定版 / 🔶 相册局刷修正实验版 | [`releases/cc2640-xl3n/`](releases/cc2640-xl3n/) · [`releases/cc2640-xl3n-gallery-v2/`](releases/cc2640-xl3n-gallery-v2/) |
-| **标签** | 智控 `ZKC42VM-NA` 4.2" | 昂瑞微 `OM6626B` (Cortex-M4F) | 4.2" · `400 × 300` | `SSD1683` 兼容（驱动号 `0x33`） | BWR 三色 | 1 MiB 片内 / 80 KiB SRAM | 🔬 逆向与点屏/局刷测试中 | [`om6626/`](om6626/) |
+| **标签** | 智控 `ZKC42VM-NA` 4.2" | 昂瑞微 `OM6626B` (Cortex-M4F) | 4.2" · `400 × 300` | `SSD1683` 兼容（驱动号 `0x33`） | BWR 三色 | 1 MiB 片内 / 80 KiB SRAM | ✅ 已可用（全刷 / C2 局刷 / 晶振校准） | [`releases/om6626-zkc42v/`](releases/om6626-zkc42v/) · [`om6626/`](om6626/) |
 | **网关** | ESP32-S3（推荐） | `ESP32-S3 N16R8` | —（提供 Web UI） | — | — | 16 MB Flash + 8 MB PSRAM | ✅ 主力版 | [`eink-mcp-gateway/gateway/`](eink-mcp-gateway/gateway/) |
 | **网关** | 普通 ESP32 | `LOLIN32 Lite` 等 | —（无 Web UI） | — | — | 4 MB Flash（`huge_app`） | ✅ 基础版 | [`eink-mcp-gateway/gateway/`](eink-mcp-gateway/gateway/) |
 | **配置端** | Web Bluetooth 网页工具 | Chrome / Edge | 兼容 `212×104` & `250×122` | — | BWR | 单文件离线 HTML（内嵌 OFL 字模） | ✅ 通用版 | [`releases/web-config/m3-clock.html`](releases/web-config/m3-clock.html) |
@@ -89,22 +89,23 @@
 
 #### 3.1 标签端固件能力对比
 
-| 功能特性 | CC2640 M3 (`212×104`) | TLSR8359 M3 (`250×122`) | OM6626 ZKC21V (`250×122`) | CC2640 XL3N (`400×300`) |
-| :--- | :---: | :---: | :---: | :---: |
-| **动态获取出厂 MAC / UID 派生地址** | ✅ (`FCFG1`) | ✅ (`0x76000` / UID) | ✅ (`NVDS`) | ✅ (`FCFG1`) |
-| **三色全刷（黑白红 BWR）** | ✅ | ✅ | ✅ | ✅ |
-| **黑白差分局刷（防闪烁、省电）** | ✅ | ✅（100B LUT） | ✅ | ✅（RAM / NOR 暂存） |
-| **脱离网关自主走时 + 漂移自学习 (±1500 ppm)** | ✅ | ✅ | ✅ | ⏳ 规划中 |
-| **经典 5 行时钟（短句 / 日程 / 日期 / 温度）** | ✅ | ✅ | ✅ | —（使用自由画布） |
-| **整月日历 & 日历+大字时间模式** | ✅ | ✅ | ✅ | —（由网关/VPS 渲染） |
-| **自由画布（静态图 + 至多 18 项动态组件）** | ✅ | ✅ | ✅ | —（整帧 / 相册） |
-| **可持久化刷新策略 (`0x53`/`0x54`)：昼夜间隔 / 温度保护 / 配额** | ✅ | ✅ | ✅ | 网关侧策略控制 |
-| **运行遥测 (`0x4C`/`0x55`)：电压 / 温度 / 失败退避 / CRC** | ✅ | ✅ | ✅ | ✅ |
-| **只读画布身份摘要 (`0x56`)** | ✅ | ✅ | ✅ | — |
-| **差别内容更新（保留红层时走局刷）** | ✅ | ✅ | ✅ | ✅ |
-| **外置 NOR 离线相册与定时轮播（首期 8 槽）** | — | ⏳ 规划中 | — | 🔶 修正版待实机回归 |
-| **板载 RGB LED 控制（`OM26` 扩展）** | — | — | ✅ | — |
-| **保留原厂数据/校准扇区 & 断传保护** | ✅ | ✅ | ✅ | ✅ |
+| 功能特性 | CC2640 M3 (`212×104`) | TLSR8359 M3 (`250×122`) | OM6626 ZKC21V (`250×122`) | CC2640 XL3N (`400×300`) | OM6626 ZKC42V (`400×300`) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **动态获取出厂 MAC / UID 派生地址** | ✅ (`FCFG1`) | ✅ (`0x76000` / UID) | ✅ (`NVDS`) | ✅ (`FCFG1`) | ✅ (`NVDS`) |
+| **出厂 32 MHz 晶振频偏校准 (`CTUNE`)** | — | — | ✅ | — | ✅ (`0x49` 诊断) |
+| **三色全刷（黑白红 BWR）** | ✅ | ✅ | ✅ | ✅ | ✅ (`F7`) |
+| **黑白差分局刷（防闪烁、省电）** | ✅ | ✅（100B LUT） | ✅ | ✅（RAM / NOR 暂存） | ✅（默认 C2 74 帧，可切换） |
+| **脱离网关自主走时 + 漂移自学习 (±1500 ppm)** | ✅ | ✅ | ✅ | ⏳ 规划中 | ⏳ 规划中 |
+| **经典 5 行时钟（短句 / 日程 / 日期 / 温度）** | ✅ | ✅ | ✅ | —（使用自由画布） | —（使用自由画布） |
+| **整月日历 & 日历+大字时间模式** | ✅ | ✅ | ✅ | —（由网关/VPS 渲染） | —（由网关/VPS 渲染） |
+| **自由画布（静态图 + 至多 18 项动态组件）** | ✅ | ✅ | ✅ | —（整帧 / 相册） | —（整帧 / RAM 暂存） |
+| **可持久化刷新策略 / 波形切换** | ✅ (`0x53`/`0x54`) | ✅ (`0x53`/`0x54`) | ✅ (`0x53`/`0x54`) | 网关侧策略控制 | ✅ (`0x48` 四档策略) |
+| **运行遥测：电压 / 温度 / 失败退避 / CRC** | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **只读画布身份摘要 (`0x56`)** | ✅ | ✅ | ✅ | — | — |
+| **差别内容更新（保留红层时走局刷）** | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **屏内离线相册与定时轮播** | — | ⏳ 规划中 | — | 🔶 修正版待实机回归 | ⏳ 规划中（空闲区未启用） |
+| **板载 RGB LED 控制（`OM26` 扩展）** | — | — | ✅ | — | — |
+| **保留原厂数据/校准扇区 & 断传保护** | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 #### 3.2 网关、模板编辑器与服务端能力
 
@@ -137,6 +138,7 @@
 | **CC2640R2F (`XL3N`)** | 片内 128 KiB | 外置 NOR：`0x10000..0x59FFF` 相册与双目录 · `0x70000..0x7FFFF` 刷屏暂存 | `0x1FFD0..0x1FFD7` 保持 `FF`（使用 `FCFG1` 出厂地址） | `cc2640/firmware/flash-xl3n.cmd` |
 | **TLSR8359 (`M3`)** | `0x00000` 起 | `0x70000..0x71FFF` 卡片 · `0x72000..0x73FFF` 画布 · `0x74000` 暂存 | `0x76000` MAC 页 · `0x77000` 校准页 | 泰凌 SWS 读写器 |
 | **OM6626B (`ZKC21V-N`)** | `0x004000..0x048FFF` | `0x0F0000..0x0F4FFF`（Slot0/1、画布、差分快照） | `0x003000` `CPFT` · `0x0A6000..0x0A9FFF` 板级配置 · `0x0FC000..0x0FFFFF` `NVDS` | `om6626/flash_zkc21v.bat` (SWD) |
+| **OM6626B (`ZKC42VM-NA`)** | `0x004000..0x041FFF` | 30,000 B RAM 暂存（空闲 Flash 尚未启用） | `0x003000` `CPFT` · `0x0A6000..0x0AAFFF` 板级配置 · `0x0FC000..0x0FEFFF` `NVDS` | SWD（见 [`releases/om6626-zkc42v/`](releases/om6626-zkc42v/)） |
 
 ---
 
@@ -147,7 +149,7 @@
 | **P1** | **XL3N 离线相册闭环** | 将 `releases/cc2640-xl3n-gallery-v2/` 刷回实机完成同红层两图局刷回归，并目视核对三色显色与残影 |
 | **P2** | **4.2" 大屏自主走时与可换字模** | 为 XL3N 等大容量平台引入独立时钟、公历/月历与随模板下发的自定义数字字模（`DIN`/圆体/点阵），普通分钟推进无需蓝牙传图 |
 | **P2** | **TLSR8359 可换字模接入** | 先在高分 `250×122` 平台打通字模分区存储与按列读取，做到换字体无需重刷固件 |
-| **P3** | **OM6626B `ZKC42VM-NA` (4.2") 移植** | 在已完成逆向与 `SSD1683` 点屏的基础上，补齐完整 M3C/大屏协议、局刷波形与低功耗策略 |
+| **P3** | **OM6626B `ZKC42VM-NA` 进阶能力** | 在已打通全刷、C2 局刷与出厂晶振校准的基础上，规划片内空闲 Flash 相册分区、解耦能力位（与 XL3N 相册区分）、降低局刷传图耗时并补齐低功耗策略 |
 | **P3** | **标签 BLE OTA 升级** | 先完成各型号/硬件版本内外置 Flash 分区预算核算，再实现经网关本地下发、校验可回滚的无线升级 |
 | **P3** | **全尺寸动态容量离线相册** | 取消固定 8 槽上限，改为按芯片实际可用 Flash 由固件动态上报槽位容量与像素格式，并规划排序、夜间暂停、手动翻页与时钟叠加 |
 | **P4** | **本地生态扩展** | 完善网关本地 HTTP 接口与 Home Assistant 集成示例，持续打磨跨屏字段订阅、农历节气离线查表与多语言文档 |
@@ -219,7 +221,7 @@ For step-by-step setup, see **[QUICKSTART.zh-CN.md](QUICKSTART.zh-CN.md)** (Chin
 | Tag | Hanshow Stellar M3 (High-Res) | Telink `TLSR8359F512ET32` | 2.13" · `250 × 122` | E31A (100-byte LUT) | BWR | ✅ Stable | [`releases/tlsr8359-m3/`](releases/tlsr8359-m3/) |
 | Tag | Zkong `ZKC21V-N` | OnMicro `OM6626B` | 2.13" · `250 × 122` (`128 × 250` native) | `SSD1680`-compatible (`0x5B`) | BWR | ✅ SWD Ready | [`releases/om6626-zkc21v/`](releases/om6626-zkc21v/) |
 | Tag | Hanshow `XL3N` 4.2" | TI `CC2640R2F` | 4.2" · `400 × 300` | `HINK-E042A13-A0` | BWR | ✅ Stable / 🔶 Album v2 Exp. | [`releases/cc2640-xl3n/`](releases/cc2640-xl3n/) |
-| Tag | Zkong `ZKC42VM-NA` 4.2" | OnMicro `OM6626B` | 4.2" · `400 × 300` | `SSD1683`-compatible (`0x33`) | BWR | 🔬 Reverse-Eng / WIP | [`om6626/`](om6626/) |
+| Tag | Zkong `ZKC42VM-NA` 4.2" | OnMicro `OM6626B` | 4.2" · `400 × 300` | `SSD1683`-compatible (`0x33`) | BWR | ✅ Ready (Full / C2 Partial / XTAL Trim) | [`releases/om6626-zkc42v/`](releases/om6626-zkc42v/) |
 | Gateway | ESP32-S3 (`N16R8`, recommended) | `ESP32-S3` | Web UI (16 MB / 8 MB PSRAM) | — | — | ✅ Primary | [`eink-mcp-gateway/gateway/`](eink-mcp-gateway/gateway/) |
 | Gateway | Generic ESP32 (`LOLIN32 Lite`) | `ESP32` | Serial provisioning (no Web UI) | — | — | ✅ Basic | [`eink-mcp-gateway/gateway/`](eink-mcp-gateway/gateway/) |
 | Config UI | Web Bluetooth HTML Tool | Chrome / Edge | `212×104` & `250×122` | — | BWR | ✅ Ready | [`releases/web-config/m3-clock.html`](releases/web-config/m3-clock.html) |

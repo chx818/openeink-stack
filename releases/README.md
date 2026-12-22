@@ -17,6 +17,8 @@
 | `tlsr8359-m3/m3-tlsr8359-clock.bin` | TLSR8359 汉朔 M3 高分屏 (`250×122`, 100B LUT) | 79,000 | `07d38f4e92fd0fc993dca80a08416529d3ff00b9b9d1f34d7cb2e620726d07e6` | 已实机验证；保留 `0x70000..0x74FFF` 和 `0x76000` |
 | `om6626-zkc21v/zkc21v-m3c-app.bin` | OM6626B 智控 ZKC21V-N (`250×122`) | 172,940 | `78bf12fce672a7305f5dbaae4e51bdcc3fe8223046c0b0f43cd68221063efa3c` | SWD 调试版，起始地址 `0x004000`，CRC16 `0xDA7F` |
 | `om6626-zkc21v/zkc21v-m3c-app.hex` | OM6626B 智控 ZKC21V-N (`250×122`) | 486,487 | `2866a9038fd0de25a7c7df6e4e9d895309b94a72d8c78a558a308de338e52a9b` | 同上 HEX |
+| `om6626-zkc42v/zkc42v-test.bin` | OM6626B 智控 ZKC42VM-NA 4.2" (`400×300`) | 186,860 | `0ec4f2e5060325b7a55d51b15842b39b8c6dfe345c053173384b384c66719d48` | 已实机验证（全刷 / C2 局刷 / 出厂晶振校准），CRC16 `0x11AB`，起始 `0x004000` |
+| `om6626-zkc42v/zkc42v-test.hex` | OM6626B 智控 ZKC42VM-NA 4.2" (`400×300`) | 525,654 | `92d78166378f716526ae4a3532ed65b005c6f120e5647eadc9b565f7854e2a5c` | 同上 HEX |
 | `web-config/m3-clock.html` | 上述全部 2.13" 平台 | 2,005,865 | `48bc867ea880ffdeb8cc4269794415f344081291c1245517fa8b5560fe2b7734` | 单文件 Web Bluetooth 配置页（含 OM26 RGB 控制） |
 
 ## 校验方式（PowerShell）

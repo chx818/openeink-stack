@@ -1,0 +1,8 @@
+{
+  "board": "ZKC42VM-NA",
+  "mode": "ble-partial-experimental",
+  "bin_bytes": 186860,
+  "sha256": "0ec4f2e5060325b7a55d51b15842b39b8c6dfe345c053173384b384c66719d48",
+  "crc16": "0x11ab",
+  "ram": 59840
+}

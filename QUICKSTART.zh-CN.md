@@ -81,10 +81,11 @@ python -m platformio run --project-dir eink-mcp-gateway/gateway -e esp32s3_n16r8
 2. 从串口日志查看分配到的局域网 IP（如果电脑开了系统代理/TUN，`http://eink-gateway.local/` 可能无法访问，直接打开局域网 IP 最稳）。
 3. 在网页首页添加屏幕、配置[和风天气](eink-mcp-gateway/docs/qweather.zh-CN.md)、在模板编辑器中选择版式或拖放组件。
 
-### 4.2 寸 XL3N 大屏刷写说明
+### 4.2 寸大屏刷写说明（XL3N / ZKC42VM-NA）
 
-- 稳定版固件：`releases/cc2640-xl3n/firmware.bin`（`xl3n-p3`，已实机验证 BLE 整帧、局刷与本地天气板）。
-- 相册局刷修正版：`releases/cc2640-xl3n-gallery-v2/firmware.bin`（实验版，修复同红层相册局刷问题）。
+- **汉朔 XL3N 稳定版固件**：`releases/cc2640-xl3n/firmware.bin`（`xl3n-p3`，已实机验证 BLE 整帧、局刷与本地天气板）。
+- **汉朔 XL3N 相册局刷修正版**：`releases/cc2640-xl3n-gallery-v2/firmware.bin`（实验版，修复同红层相册局刷问题）。
+- **智控 ZKC42VM-NA 固件（OM6626B）**：`releases/om6626-zkc42v/zkc42v-test.bin`（CRC16 `0x11AB`，已实机验证电池供电 S3 网关直连、全刷、C2 74 帧局刷与出厂 `CTUNE` 晶振校准；说明见 [`releases/om6626-zkc42v/README.zh-CN.md`](releases/om6626-zkc42v/README.zh-CN.md)）。
 - **快捷脚本（Windows）**：`cc2640/firmware/flash-xl3n.cmd` 已更新为默认指向 `releases\cc2640-xl3n\` 且不写死地址，运行后按提示输入你自己的目标 MAC 地址即可（或作为第一个参数传入）。也可以直接用命令：
 
 ```powershell
@@ -228,7 +229,7 @@ python om6626/test_native.py
 | --- | --- | --- |
 | **CC2640R2F** | TI `simplelink_cc2640r2_sdk_1_40_00_45`、`ti-cgt-arm_16.9.3.LTS`、`xdctools_3_50_02_20_core`（参考 `cc2640/firmware/README.md`） | `cd cc2640/firmware; python tools/build_ti_cgt.py --panel m3 --standalone --output dist/m3-custom` |
 | **TLSR8359** | Telink TC32 1.3 工具链 + `atc1441/ATC_TLSR_Paper`（commit `903fd6174e858d5fdd70c7ad66cbce14c06c29f8`）放入 `tlsr8359/atc/` 与 `tlsr8359/tc32/` | `cd tlsr8359; python build.py --clock --output dist/clock-custom` |
-| **OM6626B** | OnMicro `OM6626.SDK` 放入 `om6626/OM6626.SDK/` + ARM GCC 工具链 | `python om6626/build.py` |
+| **OM6626B** | OnMicro `OM6626.SDK` 放入 `om6626/OM6626.SDK/` + ARM GCC 工具链 | `python om6626/build.py`（2.13"） / `python om6626/build.py --partial42`（4.2"） |
 | **ESP32 / S3 网关** | 只需 `platformio`（会自动拉取 `espressif32 @ 9.0.0` 与 `ArduinoJson @ 7.4.3`） | `python -m platformio run --project-dir eink-mcp-gateway/gateway -e esp32s3_n16r8` |
 
 > 重建 `m3-clock.html` 时如需提取点阵字库，需要 `Pillow` 和 `fonttools`（字库与 SIL OFL 许可已在 `font-lab/` 和 `eink-mcp-gateway/fonts/pixel/` 内）。
