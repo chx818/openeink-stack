@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的小钟 · 泰凌 M3</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f1e9;color:#172f35;font:16px/1.55 system-ui,sans-serif}
+main{max-width:540px;padding:24px 18px;margin:auto}header,.actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:26px;letter-spacing:2px;margin:4px 0}small,p,output{font-size:14px;color:#465d61}
+canvas{display:block;width:100%;background:white;border:10px solid #20363b;border-radius:13px;image-rendering:pixelated;margin:16px auto}
+fieldset{border:none;padding:0;margin:18px 0}legend{font-weight:700;padding:0;margin-bottom:6px}
+input,button{font:inherit;padding:10px;border-radius:9px;border:1px solid #ced3ca;min-width:0}
+input{font-family:"Microsoft YaHei","微软雅黑",sans-serif;font-weight:700;width:100%;display:block;margin:5px 0}button{cursor:pointer;background:#116058;color:white;font-weight:600;border:0}
+button:disabled{opacity:.55;cursor:wait}.actions button{flex:1}.minor{color:#174e47;background:#dce8e0}
+#top{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}output{display:block;min-height:45px;margin-top:12px}
+</style>
+<main>
+<header><h1>我的小钟</h1><button class="minor" id="connect">连接蓝牙</button></header>
+<small id="device">选择 M3-CLK- 加地址末六位的价签</small>
+<canvas width="250" height="122" aria-label="编辑预览"></canvas>
+<small>泰凌 M3 · 250 × 122 · 预览使用本机时间</small>
+<div><small id="fontState">正在加载微软雅黑粗体…</small>
+<label id="pickFont" hidden>选择本机的微软雅黑粗体文件 msyhbd.ttc
+<input type="file" accept=".ttc,.ttf" id="fontFile"></label></div>
+<fieldset><legend>右上角</legend>
+<div id="top"><input aria-label="第一行" value="晴天"><input aria-label="第二行" value="18–23°C"><input aria-label="第三行" value="宜读书"></div>
+</fieldset>
+<fieldset><legend>下方日程</legend>
+<input aria-label="日程第一行" value="08:30  早读">
+<input aria-label="日程第二行" value="放学记得带水杯">
+</fieldset>
+<div class="actions"><button class="minor" id="sync">仅校时</button><button id="send">写入两区并校时</button></div>
+<output role="status">写入会覆盖两区，留空可清除对应行。仅校时会保留原内容。</output>
+<button class="minor" id="clean">全刷清残影</button>
+<p>校时后即可断开。换电池后请重新校时。设备没有密码，请只操作自己的小钟。</p>
+</main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), ctx=$('canvas').getContext('2d',{willReadFrequently:true});
+const fields=[...document.querySelectorAll('fieldset input')], statusLine=$('output');
+const service='f000fff0-0451-4000-b000-000000000000', uuid=service.replace('fff0','fff1');
+const red='#b92924';
+function localSeconds(){
+  const d=new Date();
+  const s=Math.floor((d.getTime()-d.getTimezoneOffset()*60000)/1000)-946684800;
+  if(s<0 || s>=3155760000) throw Error('请检查本机日期');
+  return s;
+}
+function digit(value,x,color){
+  ctx.fillStyle=color;
+  const segments=[63,6,91,79,102,109,125,7,127,111][value];
+  [[5,0,18,5],[23,5,5,16],[23,26,5,16],[5,42,18,5],[0,26,5,16],[0,5,5,16],[5,21,18,5]]
+    .forEach(([a,b,w,h],i)=>{if(segments&(1<<i)) ctx.fillRect(x+a,22+b,w,h)});
+}
+function preview(){
+  const d=new Date(), h=d.getHours(), m=d.getMinutes();
+  ctx.fillStyle='white';ctx.fillRect(0,0,250,122);
+  digit(Math.floor(h/10),9,red);digit(h%10,42,red);
+  digit(Math.floor(m/10),87,'black');digit(m%10,120,'black');
+  ctx.fillRect(76,33,5,5);ctx.fillRect(76,53,5,5);
+  ctx.fillStyle=red;ctx.fillRect(9,73,232,2);
+  ctx.fillStyle='black';ctx.font='bold 13px sans-serif';ctx.textBaseline='middle';
+  const dateBits=[[0, 0, 0, 7936, 16256, 15232, 29120, 29120, 29120, 29120, 29120, 29120, 31616, 16256, 7936, 0, 0, 0], [0, 0, 0, 3584, 15872, 32256, 28160, 3584, 3584, 3584, 3584, 3584, 3584, 3584, 3584, 0, 0, 0], [0, 0, 0, 7680, 16128, 9088, 896, 896, 1792, 3840, 7168, 14336, 28672, 32640, 32640, 0, 0, 0], [0, 0, 0, 15872, 16256, 9088, 896, 1920, 7936, 8064, 960, 448, 9152, 16256, 16128, 0, 0, 0], [0, 0, 0, 768, 1792, 3840, 3840, 6912, 13056, 29440, 58112, 65472, 65472, 768, 768, 0, 0, 0], [0, 0, 0, 16320, 16320, 12288, 12288, 16128, 16256, 960, 448, 448, 9152, 16256, 7936, 0, 0, 0], [0, 0, 0, 3840, 7936, 14592, 28672, 30464, 32640, 29056, 29056, 29056, 31616, 16128, 7680, 0, 0, 0], [0, 0, 0, 65408, 65408, 768, 1792, 1536, 3584, 3072, 7168, 7168, 14336, 14336, 14336, 0, 0, 0], [0, 0, 0, 7680, 16128, 25472, 24960, 29440, 15872, 16128, 24960, 24960, 25472, 16128, 7680, 0, 0, 0], [0, 0, 0, 7936, 16256, 29568, 25024, 25024, 29632, 16320, 7616, 448, 9088, 16128, 15872, 0, 0, 0], [3072, 7168, 8190, 16382, 28864, 28864, 32766, 8190, 6336, 6336, 6336, 65535, 65535, 192, 192, 192, 192, 0], [8188, 8188, 6156, 6156, 8188, 8188, 6156, 6156, 8188, 8188, 6156, 14348, 14348, 12316, 28924, 28924, 8192, 0], [0, 16380, 16380, 12300, 12300, 12300, 12300, 16380, 16380, 12300, 12300, 12300, 12300, 12300, 16380, 16380, 12300, 0], [0, 16380, 16380, 16380, 12300, 16380, 16380, 14784, 16382, 32766, 25024, 24574, 8188, 448, 65535, 32766, 0, 0], [25470, 65534, 32742, 25446, 32638, 32638, 25446, 32614, 32614, 25446, 65534, 65534, 14054, 29670, 25566, 16476, 0, 0], [0, 0, 0, 0, 0, 0, 65535, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 16380, 16380, 0, 0, 0, 0, 0, 0, 0, 0, 0, 65535, 65535, 0, 0, 0], [0, 32766, 32766, 0, 0, 0, 0, 16380, 16380, 0, 0, 0, 0, 65535, 65535, 0, 0, 0], [0, 32766, 32766, 26214, 26214, 26214, 26214, 26214, 26214, 26214, 28286, 31870, 31750, 32766, 32766, 24582, 0, 0], [0, 32766, 32766, 1792, 1536, 1536, 32760, 32760, 3608, 3608, 3096, 3096, 3096, 3096, 65535, 65535, 0, 0], [384, 896, 448, 384, 65535, 65535, 0, 0, 3072, 3616, 7280, 7224, 14364, 14364, 28686, 57351, 24580, 0]];
+  let left=8;
+  for(const ch of d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 星期'+'日一二三四五六'[d.getDay()]){
+    if(ch===' '){left+=6;continue}
+    const id='0123456789年月日星期一二三四五六'.indexOf(ch), width=id<10?10:16;
+    dateBits[id].forEach((bits,y)=>{for(let x=0;x<width;x++)if(bits&(32768>>x))ctx.fillRect(left+x,y+2,1,1)});
+    left+=width;
+  }
+  const card=new Uint8Array(1728);
+  let fits=true;
+  for(const [start,n,x,y,w,step,offset] of [[0,3,164,20,80,17,0],[3,2,9,77,232,21,510]]){
+    ctx.fillStyle='white';ctx.fillRect(x,y,w,n*step);
+    ctx.fillStyle='black';
+    for(let i=0;i<n;i++){
+      const el=fields[start+i];
+      let size=step-2;
+      do{ctx.font='700 '+size+'px ClockYaHei, "Microsoft YaHei", "微软雅黑", sans-serif';if(ctx.measureText(el.value).width<=w-1)break}while(--size>=10);
+      el.setCustomValidity(size<10?'这行太长，请缩短文字':'');
+      if(size<10)fits=false;
+      ctx.save();ctx.beginPath();ctx.rect(x,y+i*step,w,step);ctx.clip();
+      ctx.fillText(el.value,x,y+i*step+step/2);ctx.restore();
+    }
+    const im=ctx.getImageData(x,y,w,n*step);
+    for(let j=0;j<w*n*step;j++){
+      const black=im.data[4*j+1]<140;
+      if(black)card[offset+(j>>3)]|=128>>(j&7);
+      im.data.fill(black?0:255,4*j,4*j+3);
+    }
+    ctx.putImageData(im,x,y);
+  }
+  return fits?card:null;
+}
+fields.forEach(el=>el.oninput=preview);
+let fontReady=false;
+async function loadFont(source){
+  fontReady=false;
+  try{
+    const face=new FontFace('ClockYaHei',source,{weight:'700'});
+    await face.load();
+    document.fonts.add(face);
+    fontReady=true;
+    $('#fontState').textContent='右上角与日程 · 微软雅黑粗体';
+    $('#pickFont').hidden=true;
+  }catch{
+    $('#fontState').textContent='未找到微软雅黑粗体，加载字体后可写入中文。仅校时不受影响。';
+    $('#pickFont').hidden=false;
+  }
+  preview();
+}
+$('#fontFile').onchange=async e=>{
+  const file=e.target.files[0];
+  if(file)await loadFont(await file.arrayBuffer());
+};
+const fontLoaded=loadFont('local("Microsoft YaHei Bold"),local("MicrosoftYaHei-Bold"),local("微软雅黑 Bold")');
+preview();setInterval(preview,10000);
+function crc(bytes){
+  let c=-1;
+  for(const b of bytes){c^=b;for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0)}
+  return (~c)>>>0;
+}
+const le=n=>[n&255,(n>>>8)&255,(n>>>16)&255,n>>>24];
+let device,characteristic,pending;
+function dropped(){
+  if(pending)pending.reject(Error('蓝牙已断开，请重新连接'));
+  characteristic=null;
+  $('#device').textContent='未连接';
+  $('#connect').textContent='连接蓝牙';
+}
+async function request(op,payload=[]){
+  if(!characteristic)throw Error('请先连接蓝牙');
+  let timer;
+  const response=new Promise((resolve,reject)=>{
+    pending={op,resolve,reject};
+    timer=setTimeout(()=>reject(Error('等待超时，请重新连接')),75000);
+  });
+  try{
+    const packet=Uint8Array.of(op,...payload);
+    const write=characteristic.properties.write ?
+      characteristic.writeValueWithResponse(packet):characteristic.writeValueWithoutResponse(packet);
+    const [,r]=await Promise.all([write,response]);
+    if(r.byteLength<2 || r.getUint8(1))throw Error('设备拒绝操作，错误码 '+(r.byteLength<2?'?':r.getUint8(1)));
+    if(r.byteLength!==20 || r.getUint8(2)!==1 || r.getUint8(17)!==77 || r.getUint8(18)!==51 || r.getUint8(19)!==67)
+      throw Error('请连接 M3 独立时钟版');
+    return r;
+  }finally{clearTimeout(timer);pending=null}
+}
+async function connect(){
+  if(device?.gatt.connected){device.gatt.disconnect();return '已断开，时钟可独立运行'}
+  if(!navigator.bluetooth)throw Error('当前环境无法使用蓝牙，请用支持 Web Bluetooth 的浏览器打开安全页面');
+  device=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'M3-CLK-'}],optionalServices:[service]});
+  device.addEventListener('gattserverdisconnected',e=>{if(e.target===device)dropped()},{once:true});
+  const server=await device.gatt.connect();
+  const svc=await server.getPrimaryService(service);
+  characteristic=await svc.getCharacteristic(uuid);
+  characteristic.addEventListener('characteristicvaluechanged',e=>{
+    const r=e.target.value;
+    if(pending && r.byteLength && r.getUint8(0)===pending.op)pending.resolve(r);
+  });
+  await characteristic.startNotifications();
+  const r=await request(0x40);
+  $('#device').textContent=device.name+' · 已连接';
+  $('#connect').textContent='断开';
+  const t=r.getUint32(4,true);
+  return t===0xffffffff?'小钟等待校时':'小钟时间 '+new Date((t+946684800)*1000).toISOString().slice(0,19).replace('T',' ');
+}
+async function update(op){
+  if(op===0x44){
+    if(!fontReady)throw Error('请先加载微软雅黑粗体');
+    const card=preview();
+    if(!card)return '请缩短过长的文字';
+    await request(0x42,le(crc(card)));
+    for(let i=0;i<108;i++){
+      statusLine.textContent='正在传送 '+(i+1)+' / 108';
+      const r=await request(0x43,[i,...card.slice(i*16,i*16+16)]);
+      if(r.getUint8(16)!==i+1)throw Error('分包序号不一致');
+    }
+  }
+  await request(op,op===0x45?[]:le(localSeconds()));
+  statusLine.textContent='已接收，等待屏幕刷新完成…';
+  const r=await request(0x40);
+  if(r.getUint8(3)&2)throw Error('刷新失败，小钟将自动重试');
+  if(!(r.getUint8(3)&1))throw Error('尚未确认屏幕刷新');
+  return op===0x45?'全刷完成':op===0x41?'校时完成，原内容已保留':'内容已保存，校时完成';
+}
+for(const [id,fn] of [['connect',connect],['sync',()=>update(0x41)],['send',()=>update(0x44)],['clean',()=>update(0x45)]]){
+  $('#'+id).onclick=async()=>{
+    if(id==='send' && !fontReady){statusLine.textContent='请先加载微软雅黑粗体';return}
+    if(id==='send' && !preview()){
+      fields.find(el=>!el.validity.valid).reportValidity();
+      statusLine.textContent='请缩短过长的文字';
+      return;
+    }
+    const controls=document.querySelectorAll('button,input');
+    controls.forEach(el=>el.disabled=true);
+    statusLine.textContent='正在处理…';
+    try{statusLine.textContent=await fn()}
+    catch(e){statusLine.textContent=e.message;if(device?.gatt.connected)device.gatt.disconnect()}
+    finally{controls.forEach(el=>el.disabled=false)}
+  };
+}
+</script>
+</html>

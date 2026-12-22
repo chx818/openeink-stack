@@ -1,0 +1,894 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>墨水屏网关接口白皮书</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#172c39;background:#f1f4f3;font:16px/1.75 'Microsoft YaHei',sans-serif}
+nav{position:fixed;inset:0 auto 0 0;width:290px;padding:24px;background:#102f37;color:white;overflow:auto}
+nav a{display:block;color:#e1f6f4;text-decoration:none;padding:7px 0;font-size:14px}
+input{width:100%;padding:10px;margin:12px 0;border:none;border-radius:5px}nav a:hover{color:#ffdb91}
+main{margin-left:290px;padding:24px}section{background:white;max-width:960px;margin:0 auto 22px;padding:4vw;border-radius:10px}
+header{font:bold .81em Arial;color:#08786d;letter-spacing:1px;padding-bottom:1em;border-bottom:2px solid #148880}header b{float:right}
+h2{font-size:1.75em;line-height:1.35;letter-spacing:-.02em}h3{font-size:1.14em;color:#08665e;margin:1.2em 0 .4em}p,ol,ul{margin:.65em 0}ol,ul{padding-left:1.5em}li{margin:.3em 0}
+code,pre{font-family:Consolas,'Microsoft YaHei',monospace;overflow-wrap:anywhere}code{font-size:.94em;color:#115969;background:#eef5f4;padding:1px 3px}pre{font-size:.98em;line-height:1.48;padding:1em;background:#112f38;border-radius:6px;white-space:pre-wrap}pre code{color:#edfafa;background:none;padding:0}
+table{width:100%;border-collapse:collapse;font-size:.93em;margin:1em 0}th,td{text-align:left;padding:.55em .68em;border-bottom:1px solid #d9e3e3;vertical-align:top}th{background:#dceeed;color:#125650}tr:nth-child(even){background:#f6f9f9}td code{padding:0;background:none}blockquote{border-left:4px solid #ce8724;background:#fff7e8;margin:1em 0;padding:.25em 1em}
+.cover{background:#103841;color:white}.cover header{color:#91e3d6}.cover h1{font-size:2.8em;margin:1.4em 0 0}.cover .paths{font-size:1.1em;color:#99e4d5;margin:1.4em 0 2em}.cover div.toc{display:grid;grid-template-columns:1fr 1fr;gap:.6em 2em;margin-top:2em}.toc a{border-top:1px solid #46737a;color:white;text-decoration:none;padding:.62em 0}
+@media screen and (max-width:900px){nav{position:static;width:auto}nav a{display:none}main{margin:0;padding:5px}section{font-size:14px}.cover div.toc{display:block}.toc a{display:block}td,th{padding:.4em}table{overflow-wrap:anywhere}}
+@page{size:A4;margin:0}
+@media print{body{background:white;font-size:10.7pt;line-height:1.62;-webkit-print-color-adjust:exact}nav{display:none}main{margin:0;padding:0}section{break-before:page;border-radius:0;margin:0;padding:15mm 16mm 13mm;width:210mm;max-width:none}section:first-child{break-before:auto}.cover{height:297mm}.cover h1{margin-top:32mm}h2{font-size:20pt;margin:1em 0 .75em}pre{font-size:.98em}td,th{padding:.51em .55em}section[id^=s1]:not(#s1) td:first-child{width:57%}td code{font-size:.94em}}
+</style><body><nav><strong>墨水屏网关接口白皮书</strong><input type="search" placeholder="搜索接口、字段或关键字" aria-label="搜索章节"><a href="#s0">01　先决定接入哪一层</a><a href="#s1">02　第一次接入：先试排，再决定是否写入</a><a href="#s2">03　设备发现与授权</a><a href="#s3">04　字段容量：一块屏能显示多少字</a><a href="#s4">05　安全地更新字段</a><a href="#s5">06　如何确认内容送到了哪里</a><a href="#s6">07　网关如何与服务器同步</a><a href="#s7">08　S3 局域网接口与图片管理</a><a href="#s8">09　标签 BLE 与硬件边界</a><a href="#s9">10　异常处理与验收</a><a href="#s10">附录 A　VPS 路由 · 设备与字段</a><a href="#s11">附录 B　VPS 路由 · 画面、时钟与天气</a><a href="#s12">附录 C　VPS 路由 · 网关专用</a><a href="#s13">附录 D　S3 管理页路由</a></nav><main><section class="cover"><header>E-INK GATEWAY　 /　 DEVELOPER SERIES <b>v1　·　P4</b></header><h1>墨水屏网关接口白皮书</h1><div class="paths">远程字段　 /　 网关同步　 /　 屏幕协议</div><p>2026-12-22　　实现快照　　简体中文</p><div class="toc"><a href="#s0">01　先决定接入哪一层</a><a href="#s1">02　第一次接入：先试排，再决定是否写入</a><a href="#s2">03　设备发现与授权</a><a href="#s3">04　字段容量：一块屏能显示多少字</a><a href="#s4">05　安全地更新字段</a><a href="#s5">06　如何确认内容送到了哪里</a><a href="#s6">07　网关如何与服务器同步</a><a href="#s7">08　S3 局域网接口与图片管理</a><a href="#s8">09　标签 BLE 与硬件边界</a><a href="#s9">10　异常处理与验收</a><a href="#s10">附录 A　VPS 路由 · 设备与字段</a><a href="#s11">附录 B　VPS 路由 · 画面、时钟与天气</a><a href="#s12">附录 C　VPS 路由 · 网关专用</a><a href="#s13">附录 D　S3 管理页路由</a></div></section><section id="s0"><header>E-INK GATEWAY　 /　 INTERFACE GUIDE <b> 01　 /　 14</b></header><h2>01　先决定接入哪一层</h2>
+<table>
+<thead>
+<tr>
+<th>想做什么</th>
+<th>最少需要</th>
+<th>从哪里开始</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>让标签自己走时</td>
+<td>兼容时钟固件和 BLE 校时工具</td>
+<td>首次配置及断电后校时，见第 9 节</td>
+</tr>
+<tr>
+<td>让一台网关管理屏幕</td>
+<td>标签和兼容网关</td>
+<td>在本地网页配网、绑定，见第 8 节</td>
+</tr>
+<tr>
+<td>自动更新天气、管理屏内相册</td>
+<td>支持对应功能的 S3 和标签</td>
+<td>网关本地取天气，浏览器转换图片</td>
+</tr>
+<tr>
+<td>让脚本或 Muse 写提醒</td>
+<td>网关、VPS、已绑定的远程字段</td>
+<td>第 2 节可直接运行</td>
+</tr>
+<tr>
+<td>跨屏安排内容或查进度</td>
+<td>VPS 和相应权限</td>
+<td>第 3 至 6 节</td>
+</tr>
+<tr>
+<td>开发其他网关或标签</td>
+<td>对应接口和测试设备</td>
+<td>第 7 至 10 节及附录</td>
+</tr>
+</tbody>
+</table>
+<h3>两条内容路径</h3>
+<p><strong>字段路径</strong>　客户端更新字段 → VPS 校验全部订阅位置 → 网关获取差异并在本地排版 → 标签更新 → 网关再次报告内容摘要。固定文字、网关天气和远程字段可以共用一块画布。</p>
+<p><strong>整帧路径</strong>　客户端提交日计划或模板内容 → VPS 重算目标帧 → 网关下载、传输 → 标签刷新 → 网关提交版本回执。已有整帧设备继续沿用这条路径。</p>
+<blockquote>
+<p>每一层都可以独立承担已有的本地任务。上层离线时，标签能延续固件支持的本地行为，网关可按本地配置运行。依赖远程内容的区域在断联期间无法获得新值。</p>
+</blockquote>
+<h3>阅读约定</h3>
+<p>示例采用虚构站点 <code>home</code>、网关 <code>gw-demo</code> 和屏幕 <code>desk</code>。请换成自己的 ID。下文所有 <code>/v1</code> 路径均相对于自建 HTTPS 服务。文末按职责列出源码中的路由，开发进度与可复现实验另列在第 10 节。</p>
+</section><section id="s1"><header>E-INK GATEWAY　 /　 INTERFACE GUIDE <b> 02　 /　 14</b></header><h2>02　第一次接入：先试排，再决定是否写入</h2>
+<p>以下脚本使用 Python 标准库。将服务根地址、凭据和已授权字段 ID 放进环境变量 <code>EINK_BASE</code>、<code>EINK_TOKEN</code> 和 <code>EINK_FIELD</code>。根地址不含 <code>/v1</code>。默认只读和试排。仅当确认全部订阅位置都应更新时，才设置 <code>EINK_APPLY=1</code>。</p>
+<pre><code class="language-python">import json, os
+from urllib.request import Request, urlopen
+from urllib.parse import quote
+
+base = os.environ[&quot;EINK_BASE&quot;].rstrip(&quot;/&quot;)
+assert base.startswith(&quot;https://&quot;)
+field = os.environ[&quot;EINK_FIELD&quot;]
+path = &quot;/v1/fields/&quot; + quote(field, safe=&quot;&quot;) + &quot;/capacity&quot;
+
+def api(method, path, obj=None):
+    data = None if obj is None else json.dumps(obj).encode()
+    headers = {&quot;Authorization&quot;: &quot;Bearer &quot; + os.environ[&quot;EINK_TOKEN&quot;],
+               &quot;Content-Type&quot;: &quot;application/json&quot;}
+    req = Request(base + path, data, headers, method=method)
+    with urlopen(req, timeout=30) as res:
+        return json.load(res)
+
+cap = api(&quot;GET&quot;, path)
+print(&quot;共同汉字上限&quot;, cap[&quot;han_capacity&quot;])
+for s in cap[&quot;slots&quot;]:
+    print(s[&quot;gateway_id&quot;], s[&quot;display_id&quot;], s[&quot;han_capacity&quot;])
+text = &quot;下午三点开会&quot;
+test = api(&quot;POST&quot;, path, {&quot;value&quot;: text})
+print(&quot;能否放下&quot;, test[&quot;fits&quot;], test[&quot;errors&quot;])
+if (os.getenv(&quot;EINK_APPLY&quot;) == &quot;1&quot; and cap[&quot;writable&quot;]
+        and cap[&quot;subscribed&quot;] and test[&quot;fits&quot;]):
+    print(api(&quot;PATCH&quot;, &quot;/v1/fields&quot;, {
+        &quot;values&quot;: {field: text},
+        &quot;if_versions&quot;: {field: cap[&quot;version&quot;]},
+        &quot;capabilities&quot;: {field: cap[&quot;capability&quot;]}}))
+</code></pre>
+<h3>运行后看什么</h3>
+<p>若没有列出目标屏，先在网关模板编辑器选「远程字段」，绑定该 ID 并应用。待同步后重新查询。示例主动跳过无订阅写入，服务端本身允许预先设置底稿。请求失败时脚本会停下，按第 10 节处理。</p>
+</section><section id="s2"><header>E-INK GATEWAY　 /　 INTERFACE GUIDE <b> 03　 /　 14</b></header><h2>03　设备发现与授权</h2>
+<h3>最少查询次数</h3>
+<ol>
+<li>已知字段 ID 时直接查容量。只需写字段的程序无需先列出全屋设备。</li>
+<li>只知道站点时先取简表，随后按网关和屏幕 ID 查详情。</li>
+<li>只关心可编排的区域时，查订阅列表或单屏 <code>surface</code>。写入前按字段核对全部订阅位置。</li>
+</ol>
+<pre><code class="language-http">GET /v1/displays?site=home&amp;brief=true
+GET /v1/gateway/status?gateway_id=gw-demo
+GET /v1/fields/screens?site=home&amp;gateway_id=gw-demo&amp;brief=1
+GET /v1/gateways/gw-demo/displays/desk
+GET /v1/gateways/gw-demo/displays/desk/surface
+</code></pre>
+<pre><code class="language-json">{&quot;ok&quot;:true,&quot;displays&quot;:[
+  {&quot;site&quot;:&quot;home&quot;,&quot;gateway_id&quot;:&quot;gw-demo&quot;,&quot;display_id&quot;:&quot;desk&quot;}
+]}
+</code></pre>
+<p>前三个列表支持 <code>site</code>、<code>gateway_id</code>、<code>brief</code>。两项筛选同时出现取交集。无匹配返回空数组。简表接受 <code>true</code> 或 <code>1</code>，完整模式接受 <code>false</code> 或 <code>0</code>。不要重复传参或传空字符串。订阅列表的数组名是 <code>screens</code>，其余两个用 <code>displays</code>。简版状态不含网关遥测。</p>
+<h3>谁能看见什么</h3>
+<table>
+<thead>
+<tr>
+<th>凭据</th>
+<th>授权范围</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>muse</td>
+<td>全局设备、字段、模板、日计划和天气管理等。已有自动化可以继续使用</td>
+</tr>
+<tr>
+<td>client</td>
+<td>逐字段读、写和单独的屏幕读图授权。写权限含读权限。列表只显示允许的内容</td>
+</tr>
+<tr>
+<td>gateway</td>
+<td>所属网关的登记、同步、下载和回执。字段管理、共享布局另有开关</td>
+</tr>
+<tr>
+<td>monitor</td>
+<td>所属网关的只读监测及适用的时钟查询</td>
+</tr>
+</tbody>
+</table>
+<p>HTTPS 请求使用 <code>Authorization: Bearer &lt;token&gt;</code>。局域网管理登录与此分开。<code>/manage</code> 是网页入口，业务请求仍需凭据。密钥签发、轮换和撤销见 <code>deploy/ACCEPTANCE.md</code>。</p>
+<blockquote>
+<p>VPS 登记屏、纯本地屏和仅上报订阅的屏集合可以不同。当前正式登记仍需全局唯一屏幕 ID。客户端宜保存网关和屏幕两个 ID，改名后重新发现。不要从某个列表缺项推断设备已经离线。</p>
+</blockquote>
+</section><section id="s3"><header>E-INK GATEWAY　 /　 INTERFACE GUIDE <b> 04　 /　 14</b></header><h2>04　字段容量：一块屏能显示多少字</h2>
+<h3>从布局到接口</h3>
+<p>模板中的文字可以取自固定文案、本机数据、天气或远程字段。相同字段 ID 的所有订阅位置共享内容。<code>group_id</code> 用于整理字段。若两块屏需要独立文案，请分配两个 ID。同一行可以放多个字段，各自预留宽度和间距。</p>
+<pre><code class="language-http">GET /v1/fields/meeting/capacity
+POST /v1/fields/meeting/capacity
+Content-Type: application/json
+
+{&quot;value&quot;:&quot;今天12点&quot;}
+</code></pre>
+<p>GET 返回共同上限和各个位置。POST 试排候选文字，沿用正式写入的字宽与缺字检查。试排不更新版本、队列或屏幕。正常返回 HTTP 200 时仍须检查 <code>fits</code>。</p>
+<table>
+<thead>
+<tr>
+<th>属性</th>
+<th>解释</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>max_chars</code></td>
+<td>字段定义上限。槽位也有自己的字符限制</td>
+</tr>
+<tr>
+<td><code>han_capacity</code></td>
+<td>按全宽汉字计算的容量，顶层取所有订阅位置的最小值</td>
+</tr>
+<tr>
+<td><code>effective_max_chars</code></td>
+<td>半角宽度下的上限。混排应提交文字试排</td>
+</tr>
+<tr>
+<td><code>subscribed</code></td>
+<td>为 false 时仅校验字段定义，无法预测未来模板字宽</td>
+</tr>
+<tr>
+<td><code>slots[]</code></td>
+<td>网关、屏幕、行、分段、字号、像素预算及该位置容量</td>
+</tr>
+<tr>
+<td><code>actual_px / remaining_px</code></td>
+<td>试排实际宽度和剩余像素。负数代表超宽</td>
+</tr>
+<tr>
+<td><code>missing / errors</code></td>
+<td>缺字与校验错误。即使余量充足，也要处理缺字</td>
+</tr>
+</tbody>
+</table>
+<h3>同一字段绑定两块屏的算例</h3>
+<p>假设字号为 16 px，字段上限 24，两处槽位字符上限均为 20，单个汉字 16 px、数字 8 px。</p>
+<table>
+<thead>
+<tr>
+<th>订阅位置</th>
+<th>可用宽度</th>
+<th>汉字上限</th>
+<th>“今天12点”</th>
+<th>“今天下午好”</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>小屏</td>
+<td>64 px</td>
+<td>4</td>
+<td>64 px，刚好</td>
+<td>80 px，超 16 px</td>
+</tr>
+<tr>
+<td>大屏</td>
+<td>192 px</td>
+<td>12</td>
+<td>64 px，余 128 px</td>
+<td>80 px，余 112 px</td>
+</tr>
+</tbody>
+</table>
+<p>共同汉字上限为 <strong>4</strong>。如果大屏要显示详情，可在同一行另加 <code>meeting_detail</code>，小屏只绑定 <code>meeting</code>。这样一份短标题仍能同步使用。</p>
+</section><section id="s4"><header>E-INK GATEWAY　 /　 INTERFACE GUIDE <b> 05　 /　 14</b></header><h2>05　安全地更新字段</h2>
+<h3>读取底稿与用途</h3>
+<p><code>GET /v1/fields</code> 返回可写字段。<code>GET /v1/fields/{id}</code> 可查获授权的单项，响应在 <code>field</code> 中。<code>value</code> 是底稿，若存在有效 <code>overlay</code>，当前生效的是覆盖层。字段 ID 按 <code>[a-z0-9][a-z0-9_-]{0,63}</code> 校验。避免用 <code>screens</code>、<code>manage</code> 作为 ID，它们与目录路由同名。</p>
+<h3>两个不同的并发检查</h3>
+<p><code>version</code> 跟踪底稿版本。<code>capability</code> 标识用途和排版约束等条件。按读取时的值分别提交，防止读写之间内容或布局变化。下面的版本与摘要都是示意值。</p>
+<pre><code class="language-http">PATCH /v1/fields
+Content-Type: application/json
+
+{
+  &quot;values&quot;: {&quot;meeting&quot;:&quot;今天12点&quot;,&quot;desk_note&quot;:&quot;请带资料&quot;},
+  &quot;if_versions&quot;: {&quot;meeting&quot;:7,&quot;desk_note&quot;:3},
+  &quot;capabilities&quot;: {&quot;meeting&quot;:&quot;0123456789abcdef&quot;}
+}
+</code></pre>
+<p>一次可提交 1 至 128 个字段，整批原子校验。任意一个字段失败，整批都不写。确实独立的紧急提醒可以单独提交。文本使用 NFC 规范化，单行，字段定义上限 1 至 80 个字符，写入还受 256 字节和各槽位像素限制。</p>
+<h3>临时覆盖与撤销</h3>
+<pre><code class="language-http">PATCH /v1/fields
+Content-Type: application/json
+
+{&quot;values&quot;:{&quot;desk_note&quot;:&quot;快递到了&quot;},&quot;ttl_seconds&quot;:1800}
+</code></pre>
+<p>有效期 1 至 604800 秒。临时覆盖与 <code>if_versions</code> 互斥，可带 <code>capabilities</code>。期间仍可修改底稿，到期后恢复最新底稿。提前撤销用 <code>DELETE /v1/fields/desk_note/overlay</code>。重复提交临时提醒可能延长有效期。</p>
+<blockquote>
+<p>新建时用 PUT 提交用途、上限和可选初值。已有字段的 PUT 不接受 value，更新定义时应携带需要保留的定义项。删除前先解除所有订阅。绑定后仍要通过字段接口更新内容，不在本地编辑器改写远程值。</p>
+</blockquote>
+</section><section id="s5"><header>E-INK GATEWAY　 /　 INTERFACE GUIDE <b> 06　 /　 14</b></header><h2>06　如何确认内容送到了哪里</h2>
+<h3>字段同步的四个观察点</h3>
+<table>
+<thead>
+<tr>
+<th>观察点</th>
+<th>可以确认</th>
+<th>仍需核对</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>changed</code>、<code>versions</code></td>
+<td>哪些值有变化，底稿版本是多少</td>
+<td>目标屏是否已订阅</td>
+</tr>
+<tr>
+<td><code>queued</code></td>
+<td>有多少个不同目标需要同步</td>
+<td>该数字不代表成功刷新次数</td>
+</tr>
+<tr>
+<td><code>pending</code>、<code>confirmed_at</code></td>
+<td>当前订阅是否仍待同步，上次确认的时间</td>
+<td>断联、临时覆盖到期或换绑会影响状态</td>
+</tr>
+<tr>
+<td>快照或实物</td>
+<td>已确认的像素，或肉眼看到的屏幕效果</td>
+<td>快照不能检测残影、坏点、屏幕方向或光照</td>
+</tr>
+</tbody>
+</table>
+<p><code>queued=0</code> 常见于同值写入、没有订阅，或只改了覆盖层下面的底稿。同一绑定有新值待处理时，<code>confirmed_at</code> 可保留上一次确认时间。请同时看 <code>pending</code>。换绑后若内容还没匹配，确认时间会清空。</p>
+<h3>需要看图时</h3>
+<p>设 <code>D</code> 为 <code>/v1/gateways/gw-demo/displays/desk</code>。PNG 成功响应应按二进制读取，出错时先检查状态码和响应类型。</p>
+<table>
+<thead>
+<tr>
+<th>请求</th>
+<th>语义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET D/preview.png</code></td>
+<td>获取可用预览。检查来源和时间。受限客户端需单独授权</td>
+</tr>
+<tr>
+<td><code>GET D/vps-frame.png</code></td>
+<td>显式查看服务器目标帧。仅 Muse，可与当前本地画面不同</td>
+</tr>
+<tr>
+<td><code>POST D/preview</code></td>
+<td>以可选 template_id、values 试渲染 VPS 模板，不提交</td>
+</tr>
+<tr>
+<td><code>POST /v1/templates/{id}/preview</code></td>
+<td>对指定服务器模板试排，返回 PNG</td>
+</tr>
+</tbody>
+</table>
+<p><code>X-Preview-Source</code> 区分 <code>gateway_snapshot</code>、<code>gateway_simulation</code>、<code>vps_frame</code> 和 <code>dry_run</code>。模拟图的 <code>X-In-Sync</code> 为 <code>unknown</code>。按来源查看 <code>X-Confirmed-At</code>、<code>X-Sampled-At</code> 或目标与已应用版本。当前本地快照缺失可能返回 409，不要用旧服务器图冒充现状。</p>
+<blockquote>
+<p>日常自动化先看字段容量和同步状态。只有核对版式、排查上屏异常或用户明确要求看图时，再取 PNG。对纯本地屏和仅有订阅记录的屏，不保证存在可查询的远程图。</p>
+</blockquote>
+</section><section id="s6"><header>E-INK GATEWAY　 /　 INTERFACE GUIDE <b> 07　 /　 14</b></header><h2>07　网关如何与服务器同步</h2>
+<h3>本地模板订阅</h3>
+<p>用归属网关的凭据调用 <code>POST /v1/gateway/fields</code>。每次描述这块屏当前的全部远程槽位。下面用空字符串的摘要演示一次订阅，<code>meeting</code> 需已创建。</p>
+<pre><code class="language-json">{
+  &quot;display_id&quot;:&quot;desk&quot;,&quot;width&quot;:212,&quot;field_only&quot;:true,
+  &quot;slots&quot;:[{&quot;field&quot;:&quot;meeting&quot;,&quot;line&quot;:1,&quot;part&quot;:1,
+    &quot;size&quot;:16,&quot;limit&quot;:96,&quot;max_chars&quot;:12,&quot;hash&quot;:&quot;e3b0c44298fc1c14&quot;}]
+}
+</code></pre>
+<ul>
+<li><code>hash</code> 取当前文字 UTF-8 的 SHA-256 小写十六进制前 16 位。服务器将目标文字规范化后比较。<code>values</code> 只返回不一致的字段。实际更新后再次报告摘要，匹配才确认。</li>
+<li><code>field_only</code> 支持只登记字段订阅。<code>slots:[]</code> 会撤销该屏订阅。临时离线不应发送空列表。</li>
+<li>每屏至多 64 个槽位。<code>line</code> 取 1 至 128，<code>part</code> 取 1 至 16，同一对位置不可重复。同一行字号相同，预留宽度和不能超出画布。字号支持 12、16、24、32、36、48、64 px。</li>
+</ul>
+<h3>VPS 整帧同步</h3>
+<ol>
+<li>网关用 <code>POST /v1/gateway/poll</code> 报告 <code>gateway_id</code> 和 <code>known_versions</code>。按返回的更新项下载指定版本，使用 <code>Range</code> 续传时核对版本和图像摘要。</li>
+<li>服务端决定目标内容。切换绑定强制全刷，原因为 <code>template_switch</code>。同模板、同像素可去重。只有黑白变化且基准与局刷次数允许时才走 <code>partial_bw</code>。红层改变走 <code>full</code>。</li>
+<li>标签确认后按实际模式提交 <code>POST /v1/gateway/ack</code>。核对 <code>applied_version</code>、<code>applied_hash</code> 和 <code>refresh_mode_used</code>。整帧版本与远程字段版本分别计数。</li>
+</ol>
+<h3>共享模板</h3>
+<p>网关启用 <code>share_layouts</code> 后可按尺寸列出、发布和取回指定版本。<code>list</code> 使用 <code>before</code> 翻页，每页至多 20 项。下载先核对 SHA-256，再打开草稿。发布不自动切屏，版本冲突保留本地编辑。固定文字可能含私人信息，发布前应检查。</p>
+</section><section id="s7"><header>E-INK GATEWAY　 /　 INTERFACE GUIDE <b> 08　 /　 14</b></header><h2>08　S3 局域网接口与图片管理</h2>
+<h3>本地请求生命周期</h3>
+<p>S3 网页使用 HTTP Digest，用户名 <code>admin</code>。在可信局域网读取 <code>GET /api/state</code>，写请求带上本次状态里的 <code>csrf</code> 作为 <code>X-Eink-CSRF</code>。本地 HTTP 不提供传输加密。不要把网关登录信息、天气凭据或 CSRF 放进示例和日志。</p>
+<pre><code class="language-http">POST /api/action
+Content-Type: application/json
+X-Eink-CSRF: &lt;从当前状态读取&gt;
+
+{&quot;action&quot;:&quot;scan&quot;}
+</code></pre>
+<p>收到 HTTP 202 后保存 <code>operation_id</code>，轮询 <code>/api/state</code>，同时核对编号、<code>busy</code> 和 <code>operation</code>。任务编号切换后，先重读目标状态。字段目录与共享模板还要通过 <code>/api/field-result?id=...</code> 查询对应请求，202 表示结果未就绪。</p>
+<h3>屏幕相册操作顺序</h3>
+<ol>
+<li>选择本地管理的 400 × 300 屏。用 <code>gallery</code> 动作的 <code>info</code> 查询能力。认准 <code>gallery_checked</code>、<code>gallery_capacity</code>、<code>gallery_mask</code> 和 <code>gallery_minutes</code>。仅支持单图时不显示相册写入。</li>
+<li>浏览器裁切和抖动，生成黑白、红色双平面。将 30,000 字节点阵以 multipart 文件字段 <code>frame</code> 发到 <code>POST /api/pictures/upload</code>。此步只暂存于 S3 的 PSRAM。</li>
+<li>随后调用 <code>POST /api/action</code>，包含 <code>action=gallery</code>、屏幕 <code>id</code>、<code>address</code>、<code>line_version</code>、<code>line_crc</code> 和 <code>config</code>。写入配置示例为 <code>{&quot;op&quot;:&quot;push&quot;,&quot;slot&quot;:0,&quot;mask&quot;:0}</code>。使用刚读取的占用掩码和当前点阵 CRC32。界面位置 1 对应协议编号 0。</li>
+<li>等待标签校验后重新读取占用状态。存入相册不会立刻替换画面。<code>picture</code> 动作用于单图直显，会替换当前模板，网关仍保留该画面的刷新基准。</li>
+</ol>
+<h3>播放与删除</h3>
+<p>至少两张有效图片才可 <code>play</code>，间隔 <code>minutes</code> 为 1 至 1440。先 <code>stop</code> 再替换或 <code>delete</code>。停止时保留末帧，重新应用模板可恢复模板更新。现行协议用一个字节表示占用，最多 8 个位置，不能读回缩略图。旧图片文件仅供导入。</p>
+</section><section id="s8"><header>E-INK GATEWAY　 /　 INTERFACE GUIDE <b> 09　 /　 14</b></header><h2>09　标签 BLE 与硬件边界</h2>
+<h3>先查能力，再选命令</h3>
+<p>以下为仓库网关使用的显示协议摘要，指令码为十六进制。具体型号可只实现一部分。发现设备后按服务、几何和回执确认能力，不能只看广播名称或 Flash 容量。</p>
+<pre><code class="language-text">Service         f000fff0-0451-4000-b000-000000000000
+Characteristic  f000fff1-0451-4000-b000-000000000000
+</code></pre>
+<p>使用写入和通知回执。多字节整数为小端序。协商 MTU 后按设备与链路共同上限分包。先订阅通知，再逐条等待回执。链路写入成功只代表交给了传输层。</p>
+<table>
+<thead>
+<tr>
+<th>指令</th>
+<th>用途</th>
+<th>接入注意事项</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>30 / 31</code></td>
+<td>CAPS、STATUS</td>
+<td>核对协议、尺寸、基准和事务状态</td>
+</tr>
+<tr>
+<td><code>32 / 33</code></td>
+<td>BEGIN、DATA</td>
+<td>携带事务号，按偏移传输并核对响应</td>
+</tr>
+<tr>
+<td><code>34 / 35</code></td>
+<td>COMMIT、ABORT</td>
+<td>提交可能等待面板 BUSY。断线后先核对状态</td>
+</tr>
+<tr>
+<td><code>37</code></td>
+<td>兼容标签的独立灯光</td>
+<td>XL3N 的 01 亮灯三秒，00 提前关闭</td>
+</tr>
+<tr>
+<td><code>40</code></td>
+<td>小屏自主时钟状态</td>
+<td>核对尺寸、校时状态、代次与显示分钟</td>
+</tr>
+<tr>
+<td><code>48</code></td>
+<td>兼容智控大屏刷新策略</td>
+<td>核对专用签名 Z42P，不能仅凭一个标志位写入</td>
+</tr>
+<tr>
+<td><code>60 / 61 / 62</code></td>
+<td>相册目录、开始写图、数据</td>
+<td>读取有效目录回执，分块核对下一偏移</td>
+</tr>
+<tr>
+<td><code>63 / 64 / 65</code></td>
+<td>提交、取消、播放控制</td>
+<td>提交后检查槽位，播放控制含停止、启动、删除</td>
+</tr>
+</tbody>
+</table>
+<h3>不同接口上的点阵不能直接互换</h3>
+<p>VPS 整帧按行打包，黑白在前，红层在后，每字节高位在先。一个平面大小为 <code>ceil(width/8) × height</code>。400 × 300 的双平面共 30,000 字节。控制器可能要求翻转行或转换红色掩码，由网关对应驱动完成。小屏时钟卡片也不能当作大屏整帧传入。</p>
+<p>普通 ESP32 可承担基础网关任务，S3 增强管理页和本地天气取决于构建选项。兼容的小屏时钟初装及失去时基后需要校时，可用 BLE 网页工具。相册、整帧暂存、局刷策略和自主时钟分别探测。</p>
+</section><section id="s9"><header>E-INK GATEWAY　 /　 INTERFACE GUIDE <b> 10　 /　 14</b></header><h2>10　异常处理与验收</h2>
+<table>
+<thead>
+<tr>
+<th>HTTP</th>
+<th>先检查什么</th>
+<th>客户端下一步</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>200</td>
+<td><code>fits</code>、<code>queued</code>、版本或图像头</td>
+<td>依据操作语义判断结果</td>
+</tr>
+<tr>
+<td>202</td>
+<td>本地管理任务已受理</td>
+<td>查询同一个任务，避免重复下发</td>
+</tr>
+<tr>
+<td>400</td>
+<td>JSON 类型、参数名、空值、范围</td>
+<td>修正请求。VPS JSON 正文应为对象</td>
+</tr>
+<tr>
+<td>401 / 403</td>
+<td>凭据失效、权限或网关归属</td>
+<td>核对授权范围，不循环重试</td>
+</tr>
+<tr>
+<td>404</td>
+<td>路径、字段或设备 ID</td>
+<td>重新发现，检查是否改名</td>
+</tr>
+<tr>
+<td>409</td>
+<td>版本、容量变化、快照不可用、设备忙</td>
+<td>根据 error 重读对应状态</td>
+</tr>
+<tr>
+<td>413 / 416</td>
+<td>请求体过大、下载范围错误</td>
+<td>VPS 请求体上限 65,536 字节，校验下载起点</td>
+</tr>
+<tr>
+<td>422</td>
+<td>字段或像素约束</td>
+<td>按 errors 缩短文案、换字或调整模板</td>
+</tr>
+<tr>
+<td>429 / 503</td>
+<td>限流或暂不可用</td>
+<td>遵循可用的重试提示，退避后再查</td>
+</tr>
+</tbody>
+</table>
+<h3>超时后的恢复</h3>
+<p>读请求可以有限重试。写请求先核对结果，底稿按版本重读，覆盖层核对到期时间，单图和相册重查设备状态。只在接口明确接受时使用 <code>idempotency_key</code>。S3 正在集中刷新时，网页目录轮询可能先超时。</p>
+<h3>已有验证与未覆盖范围</h3>
+<ul>
+<li>隔离测试覆盖两块屏不同容量、原子写入、过期恢复、读写权限、模拟跨网关共享与冲突。可执行 <code>python -m unittest discover -s tests</code> 和 <code>python tests/run_contract.py</code>。</li>
+<li>家庭 S3 与测试大屏验证过空目录、写入一张、读回占用、删除、重读为空。原图库未新增文件。该次没有启动轮播。</li>
+<li>真实双网关离线冲突、正式登记设备跨网关重名、超过八张的目录以及所有大容量标签上的相册支持仍属于后续验收。HA 和 MCP 集成以实际安装的适配器为准。</li>
+</ul>
+<h3>配套材料</h3>
+<p><code>codex-spec/openapi.yaml</code> 描述主要 REST 数据结构，<code>codex-spec/schemas/</code> 提供部分请求校验规则，<code>vps/mcp_tools.json</code> 为工具声明。完整路由索引见附录。此白皮书依据当前工作区编写，未承诺所有固件分支均支持全部功能。</p>
+</section><section id="s10"><header>E-INK GATEWAY　 /　 INTERFACE GUIDE <b> 11　 /　 14</b></header><h2>附录 A　VPS 路由 · 设备与字段</h2>
+<p>表中 M 表示 Muse，C 表示按字段或读图授权的客户端，G 表示网关，R 表示监测凭据。花括号内应替换为实际 ID。为便于和源码逐条比对，保留各个处理函数中的参数名称。</p>
+<table>
+<thead>
+<tr>
+<th>方法与路径</th>
+<th>权限</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /health</code></td>
+<td>公开</td>
+<td>进程存活检查</td>
+</tr>
+<tr>
+<td><code>GET /manage</code></td>
+<td>公开页面</td>
+<td>加载管理网页</td>
+</tr>
+<tr>
+<td><code>GET /v1/monitor/status</code></td>
+<td>R</td>
+<td>单网关监测</td>
+</tr>
+<tr>
+<td><code>GET /v1/displays</code></td>
+<td>M</td>
+<td>已登记设备列表</td>
+</tr>
+<tr>
+<td><code>GET /v1/gateway/status</code></td>
+<td>M</td>
+<td>设备与网关概况</td>
+</tr>
+<tr>
+<td><code>GET /v1/gateways/{gateway}/displays/{display_id}</code></td>
+<td>M</td>
+<td>单屏详情</td>
+</tr>
+<tr>
+<td><code>POST /v1/displays/get_state</code></td>
+<td>M</td>
+<td>目标内容与状态</td>
+</tr>
+<tr>
+<td><code>POST /v1/gateway/wake</code></td>
+<td>M</td>
+<td>请求临时唤醒</td>
+</tr>
+<tr>
+<td><code>GET /v1/fields</code></td>
+<td>M C</td>
+<td>可写字段</td>
+</tr>
+<tr>
+<td><code>GET /v1/fields/manage</code></td>
+<td>M</td>
+<td>字段、分组与目标</td>
+</tr>
+<tr>
+<td><code>GET /v1/fields/screens</code></td>
+<td>M C</td>
+<td>按屏列出可见订阅</td>
+</tr>
+<tr>
+<td><code>GET /v1/gateways/{gateway}/displays/{display}/surface</code></td>
+<td>M C</td>
+<td>单屏订阅</td>
+</tr>
+<tr>
+<td><code>GET /v1/fields/{ident}</code></td>
+<td>M C</td>
+<td>字段详情</td>
+</tr>
+<tr>
+<td><code>GET /v1/fields/{ident}/capacity</code></td>
+<td>M C</td>
+<td>共同与各槽容量</td>
+</tr>
+<tr>
+<td><code>POST /v1/fields/{ident}/capacity</code></td>
+<td>M C</td>
+<td>试排，免写入</td>
+</tr>
+<tr>
+<td><code>PUT /v1/fields/{ident}</code></td>
+<td>M</td>
+<td>创建或更新定义</td>
+</tr>
+<tr>
+<td><code>DELETE /v1/fields/{ident}</code></td>
+<td>M</td>
+<td>删除未订阅字段</td>
+</tr>
+<tr>
+<td><code>PATCH /v1/fields</code></td>
+<td>M C</td>
+<td>修改底稿或临时值</td>
+</tr>
+<tr>
+<td><code>DELETE /v1/fields/{ident}/overlay</code></td>
+<td>M C</td>
+<td>提前清除覆盖层</td>
+</tr>
+</tbody>
+</table>
+<p>唤醒请求传 <code>gateway_id</code>，可选 <code>duration_s</code> 为 60 至 3600 秒，默认 600 秒。指令由网关联网后获取。它无法让完全断电或失去网络的设备立即上线。</p>
+</section><section id="s11"><header>E-INK GATEWAY　 /　 INTERFACE GUIDE <b> 12　 /　 14</b></header><h2>附录 B　VPS 路由 · 画面、时钟与天气</h2>
+<table>
+<thead>
+<tr>
+<th>方法与路径</th>
+<th>权限</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /v1/templates</code></td>
+<td>M</td>
+<td>VPS 模板清单</td>
+</tr>
+<tr>
+<td><code>POST /v1/templates</code></td>
+<td>M</td>
+<td>创建模板</td>
+</tr>
+<tr>
+<td><code>POST /v1/templates/{ident}/preview</code></td>
+<td>M</td>
+<td>按模板试渲染</td>
+</tr>
+<tr>
+<td><code>GET /v1/gateways/{gateway}/displays/{display_id}/preview.png</code></td>
+<td>M C</td>
+<td>可用预览</td>
+</tr>
+<tr>
+<td><code>GET /v1/gateways/{gateway}/displays/{display_id}/vps-frame.png</code></td>
+<td>M</td>
+<td>服务器目标帧</td>
+</tr>
+<tr>
+<td><code>POST /v1/gateways/{gateway}/displays/{display_id}/preview</code></td>
+<td>M</td>
+<td>按屏试渲染</td>
+</tr>
+<tr>
+<td><code>PUT /v1/displays/{display_id}/template</code></td>
+<td>M</td>
+<td>绑定 template_id</td>
+</tr>
+<tr>
+<td><code>POST /v1/displays/set_content</code></td>
+<td>M</td>
+<td>设置模板内容</td>
+</tr>
+<tr>
+<td><code>POST /v1/displays/set_desired_content</code></td>
+<td>M</td>
+<td>旧版内容兼容</td>
+</tr>
+<tr>
+<td><code>POST /v1/dayplan</code></td>
+<td>M</td>
+<td>提交日计划</td>
+</tr>
+<tr>
+<td><code>POST /v1/dayplan/patch</code></td>
+<td>M</td>
+<td>局部更新日计划</td>
+</tr>
+<tr>
+<td><code>POST /v1/weather</code></td>
+<td>M</td>
+<td>旧版站点天气输入</td>
+</tr>
+<tr>
+<td><code>POST /v1/clock/config</code></td>
+<td>M</td>
+<td>下发时钟策略</td>
+</tr>
+<tr>
+<td><code>GET /v1/clock/{display_id}</code></td>
+<td>M R</td>
+<td>查时钟遥测和配置</td>
+</tr>
+<tr>
+<td><code>GET /v1/admin/qweather</code></td>
+<td>M</td>
+<td>查看脱敏配置和状态</td>
+</tr>
+<tr>
+<td><code>PUT /v1/admin/qweather/{gateway}</code></td>
+<td>M</td>
+<td>设置网关天气</td>
+</tr>
+<tr>
+<td><code>PUT /v1/admin/qweather/{gateway}/schedule</code></td>
+<td>M</td>
+<td>设置请求频率</td>
+</tr>
+<tr>
+<td><code>POST /v1/admin/qweather/{gateway}/refresh</code></td>
+<td>M</td>
+<td>请求手动更新</td>
+</tr>
+</tbody>
+</table>
+<h3>天气与时钟分工</h3>
+<p>S3 按接口统一获取天气，同一网关的不同屏幕可以使用同一份缓存。接口请求频率、屏幕内容更新周期、时钟自主走时和网关校时频率分别配置。改变模板不应让每台屏重复请求天气。</p>
+<p>服务器可以下发天气配置，实际取数由支持该功能的网关完成。本地配置无需 VPS。具体参数见 <code>docs/qweather.zh-CN.md</code> 与 <code>docs/clock-gateway.md</code>。</p>
+</section><section id="s12"><header>E-INK GATEWAY　 /　 INTERFACE GUIDE <b> 13　 /　 14</b></header><h2>附录 C　VPS 路由 · 网关专用</h2>
+<p>下列请求使用所属网关凭据。第三方内容程序应使用字段或内容接口，不代替设备上报结果。</p>
+<table>
+<thead>
+<tr>
+<th>方法与路径</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /v1/gateway/displays</code></td>
+<td>动态登记设备</td>
+</tr>
+<tr>
+<td><code>POST /v1/gateway/displays/rename</code></td>
+<td>更改动态设备 ID</td>
+</tr>
+<tr>
+<td><code>POST /v1/gateway/heartbeat</code></td>
+<td>健康、网络及设备遥测</td>
+</tr>
+<tr>
+<td><code>POST /v1/gateway/poll</code></td>
+<td>按已知版本获取待处理帧</td>
+</tr>
+<tr>
+<td><code>GET /v1/images/{display_id}/{version}</code></td>
+<td>下载指定版本双平面图</td>
+</tr>
+<tr>
+<td><code>GET /v1/gateway/assetpack</code></td>
+<td>下载网关使用的素材</td>
+</tr>
+<tr>
+<td><code>POST /v1/gateway/ack</code></td>
+<td>提交实际应用结果</td>
+</tr>
+<tr>
+<td><code>POST /v1/gateway/clock</code></td>
+<td>同步时钟配置和遥测</td>
+</tr>
+<tr>
+<td><code>POST /v1/gateway/displays/{display_id}/snapshot</code></td>
+<td>上传二进制快照</td>
+</tr>
+<tr>
+<td><code>POST /v1/gateway/fields</code></td>
+<td>提交完整绑定与内容摘要</td>
+</tr>
+<tr>
+<td><code>POST /v1/gateway/field-admin</code></td>
+<td>管理远程目录，要求 field_admin</td>
+</tr>
+<tr>
+<td><code>POST /v1/gateway/shared-layouts</code></td>
+<td>交换模板版本，要求 share_layouts</td>
+</tr>
+<tr>
+<td><code>POST /v1/gateway/qweather</code></td>
+<td>上报状态并获取天气配置</td>
+</tr>
+</tbody>
+</table>
+<h3>各种“版本”不要混用</h3>
+<table>
+<thead>
+<tr>
+<th>名称</th>
+<th>作用范围</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>version</code>（字段）</td>
+<td>一个字段生命周期内的底稿版本</td>
+</tr>
+<tr>
+<td><code>capability</code></td>
+<td>当前字段约束摘要，用于检测布局等变化</td>
+</tr>
+<tr>
+<td><code>revision</code>（共享模板）</td>
+<td>某个共享布局的发布版本</td>
+</tr>
+<tr>
+<td><code>desired_version / applied_version</code></td>
+<td>某台设备的目标帧与已应用帧</td>
+</tr>
+<tr>
+<td><code>layout_version</code></td>
+<td>本地页面提交时用于核对当前设备布局</td>
+</tr>
+<tr>
+<td><code>operation_id</code></td>
+<td>S3 当前管理操作，用于匹配异步结果</td>
+</tr>
+</tbody>
+</table>
+<p>网关字段目录的 <code>list</code> 按 <code>offset</code> 分页，每次最多四项，继续使用响应的 <code>next</code>。网关上报心跳中的 <code>displays</code> 目前最多 16 个条目。此限制不能直接用来推算 BLE 的实际并发能力。</p>
+</section><section id="s13"><header>E-INK GATEWAY　 /　 INTERFACE GUIDE <b> 14　 /　 14</b></header><h2>附录 D　S3 管理页路由</h2>
+<p>本表针对 <code>EINK_S3_WEB</code> 管理服务。路径相对于当前网关。页面和资源需本地管理登录。私有管理接口可能随网关固件升级改变，外部跨网关客户端优先使用 VPS 的版本化接口。</p>
+<table>
+<thead>
+<tr>
+<th>方法与路径</th>
+<th>用途或参数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /</code></td>
+<td>管理页面</td>
+</tr>
+<tr>
+<td><code>GET /api/state</code></td>
+<td>状态、任务编号、本地 CSRF</td>
+</tr>
+<tr>
+<td><code>POST /api/action</code></td>
+<td>提交异步任务</td>
+</tr>
+<tr>
+<td><code>GET /api/layout</code></td>
+<td>按 id 读取本地布局</td>
+</tr>
+<tr>
+<td><code>GET /api/clock/lines</code></td>
+<td>兼容旧时钟布局读取</td>
+</tr>
+<tr>
+<td><code>GET /api/canvas-draft</code></td>
+<td>按 id 和 staged 查询画布副本</td>
+</tr>
+<tr>
+<td><code>GET /api/templates</code></td>
+<td>按 width、可选 name 查模板</td>
+</tr>
+<tr>
+<td><code>POST /api/templates</code></td>
+<td>按尺寸写入或管理模板</td>
+</tr>
+<tr>
+<td><code>GET /api/local-fields</code></td>
+<td>查询本机字段</td>
+</tr>
+<tr>
+<td><code>POST /api/local-fields</code></td>
+<td>编辑本机字段</td>
+</tr>
+<tr>
+<td><code>GET /api/field-result</code></td>
+<td>按 id 获取目录任务结果</td>
+</tr>
+<tr>
+<td><code>POST /api/glyphs</code></td>
+<td>获取画布所需字形</td>
+</tr>
+<tr>
+<td><code>GET /api/pictures</code></td>
+<td>导入升级前旧文件，可带 slot</td>
+</tr>
+<tr>
+<td><code>POST /api/pictures/upload</code></td>
+<td>上传单幅临时点阵</td>
+</tr>
+<tr>
+<td><code>POST /api/ota</code></td>
+<td>更新网关固件，非标签升级</td>
+</tr>
+<tr>
+<td><code>GET /clock-font-63ba4739.bin</code></td>
+<td>12 px 字库资源</td>
+</tr>
+<tr>
+<td><code>GET /clock-font-cc56bf7f.bin</code></td>
+<td>16 px 字库资源</td>
+</tr>
+<tr>
+<td><code>GET /clock-font-license12</code></td>
+<td>12 px 字库许可</td>
+</tr>
+<tr>
+<td><code>GET /clock-font-license</code></td>
+<td>16 px 字库许可</td>
+</tr>
+</tbody>
+</table>
+<h3>源码定位</h3>
+<p>服务端路由见 <code>vps/production.py</code>、<code>vps/field_service.py</code>、<code>vps/weather_admin.py</code>、<code>vps/shared_layouts.py</code>。S3 入口见 <code>gateway/src/management.cpp</code>，任务执行与蓝牙分别见 <code>gateway/src/main.cpp</code> 和 <code>gateway/src/panel.cpp</code>。仓库内的 <code>INTERFACE_CONTRACT.md</code> 保留历史兼容约定。</p>
+</section></main><script>
+document.querySelector('input').oninput=e=>{let q=e.target.value.trim().toLowerCase();document.querySelector('.cover').hidden=!!q;document.querySelectorAll('nav a').forEach(a=>{let s=document.querySelector(a.hash);s.hidden=a.hidden=!s.textContent.toLowerCase().includes(q)});scrollTo(0,0)}
+</script></body></html>

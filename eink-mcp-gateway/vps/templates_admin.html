@@ -1,0 +1,618 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>墨水屏模板管理</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f0e7;color:#222;font:15px/1.5 system-ui,sans-serif}
+[hidden]{display:none!important}
+main{max-width:1080px;margin:auto;padding:28px 16px}h1{font-size:30px;margin:0 0 14px}h2{font-size:18px;margin:0 0 12px}
+section{background:#fffdf7;border:1px solid #d7d1c3;border-radius:10px;padding:16px;margin:12px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}label{display:block;margin:8px 0}input,select,textarea,button{font:inherit}
+input,select,textarea{width:100%;padding:7px;border:1px solid #aaa79c;border-radius:5px;background:white}textarea{min-height:58px}
+textarea.code{font-family:monospace;min-height:220px}button{margin:5px 5px 0 0;padding:7px 11px;border:1px solid #29483d;background:#fff;color:#183d30;border-radius:5px}
+button:is(:hover,:focus-visible){background:#e1ece5}button.strong{background:#225d4d;color:white}img{display:block;max-width:100%;image-rendering:pixelated;margin:12px 0}
+#status{min-height:1.5em;color:#8b2922;white-space:pre-wrap}small{color:#56594f}@media(max-width:680px){.grid{display:block}}
+</style>
+<main>
+<h1>墨水屏模板管理</h1>
+<a href="#field-admin">文字字段与订阅</a> · <a href="#weather-admin">网关天气与凭据管理</a>
+<section><label>Muse API 凭据<input id="token" type="password" autocomplete="off"></label><button id="load" class="strong">连接</button><small>凭据仅用于本页的 HTTPS 请求。</small></section>
+<div id="status" role="status"></div>
+<section id="ble-panel" hidden>
+<h2>墨水屏蓝牙信号</h2>
+<div id="ble-list" class="grid"></div>
+<button type="button" id="ble-read">刷新读数</button>
+<small id="ble-note"></small>
+</section>
+<section id="weather-admin">
+<h2>网关天气 · 和风天气</h2>
+<button id="qw-read" type="button">读取网关与配置</button>
+<small>使用上方已有的管理凭据。VPS 保存配置，S3 通过 HTTPS 同步后直接请求和风。</small>
+<div id="qw-panel" hidden>
+<label>目标网关<select id="qw-gateway"></select></label>
+<p id="qw-status" role="status" style="white-space:pre-line"></p>
+<div id="qw-editor">
+<div id="qw-controls" hidden>
+<h3>天气更新频率</h3>
+<form id="qw-plan" class="grid">
+<label>实况间隔（分钟）<input type="number" id="qw-current" required min="1" max="1440"></label>
+<label>日预报间隔（分钟）<input type="number" id="qw-daily" required min="1" max="1440"></label>
+<label>预警间隔（分钟）<input type="number" id="qw-alerts" required min="1" max="1440"></label>
+<label>自动更新<select id="qw-policy"><option value="normal">全天照常</option><option value="slow">闲时降频</option><option value="pause">闲时暂停</option><option value="manual">仅手动</option></select></label>
+<label>闲时开始<input type="time" id="qw-start" required></label>
+<label>闲时结束<input type="time" id="qw-end" required></label>
+<label>闲时最短间隔（分钟）<input type="number" id="qw-floor" min="1" max="1440" required></label>
+<button type="submit" id="qw-apply" class="primary strong">保存频率</button>
+</form>
+<p id="qw-budget"></p>
+<small>按网关当地时间，可跨午夜。闲时策略也影响预警。手动、重试和数据到期另计。保存频率不会改动凭据。</small>
+<p><button type="button" id="qw-refresh">立即更新天气</button> <span id="qw-progress" role="status"></span></p>
+<p id="qw-result" role="status"></p>
+</div>
+<form id="qw-form" autocomplete="off" class="grid">
+<label>认证方式<select id="qw-mode"><option value="key">API Key</option><option value="jwt">JWT · Ed25519</option><option value="off">停用并删除配置</option></select></label>
+<label id="qw-screen">小屏<select id="qw-id"></select></label>
+<label>专属 API Host<input id="qw-host" placeholder="控制台分配的域名" spellcheck="false"></label>
+<label>纬度（北纬为正）<input id="qw-lat" type="number" min="-90" max="90" step="any" placeholder="例如 22.54"></label>
+<label>经度（东经为正）<input id="qw-lon" type="number" min="-180" max="180" step="any" placeholder="例如 114.06"></label>
+<label>开发者 ID<input id="qw-iss" placeholder="Q 开头的 10 位 ID"></label>
+<label>项目 ID<input id="qw-sub"></label>
+<label>JWT 凭据 ID<input id="qw-kid"></label>
+<label><span id="qw-label">API Key</span><input id="qw-secret" type="password" autocomplete="new-password" spellcheck="false"></label>
+<label>或选择 Ed25519 私钥文件（未加密的 PKCS#8 PEM）<input id="qw-pem" type="file" accept=".pem,.key"></label>
+<button id="qw-save" type="submit" class="primary strong">保存天气配置</button>
+</form>
+<small>右侧三行显示实况、今日高低温、预警或风况。底部两行由 Muse 管理。</small>
+<p id="qw-feedback" role="status"></p>
+</div></div>
+</section>
+<div class="grid">
+<section>
+<h2>绑定与槽位</h2>
+<label>屏幕<select id="display"></select></label>
+<label>模板<select id="template"></select></label>
+<div id="binding"></div>
+<form id="slots"></form>
+<label id="notice-duration" hidden>通知有效期（秒）<input id="notice-seconds" type="number" min="1" step="1" value="120"></label>
+<button id="preview">预览</button><button id="bind" class="strong">绑定模板</button><button id="save">保存槽位</button>
+</section>
+<section><h2>画面预览</h2>
+<button id="read-picture" class="strong">查看屏幕画面</button>
+<button id="read-vps">查看 VPS 留存图</button>
+<p id="picture-status" role="status">选定屏幕后按需读取。查看不会连接蓝牙或触发刷新。</p>
+<img id="image" hidden alt="所选屏幕的预览">
+</section>
+</div>
+<section id="clock-settings" hidden>
+<h2>独立时钟</h2>
+<p id="clock-status" role="status"></p>
+<form id="clock-form">
+<div class="grid">
+<label>校时间隔（秒）<input id="clock-sync" type="number" min="60" max="604800" step="1" required></label>
+<label>电压与温度采集间隔（秒）<input id="clock-telemetry" type="number" min="60" max="604800" step="1" required></label>
+<label>白天刷新间隔（分钟）<input id="clock-interval" type="number" min="1" max="60" step="1" required></label>
+<label>全刷间隔（分钟）<input id="clock-full" type="number" min="1" max="1440" step="1" required></label>
+<label>连续局刷上限（0 为关闭）<input id="clock-partials" type="number" min="0" max="1440" step="1" required></label>
+<label>夜间刷新间隔（分钟）<input id="clock-night-interval" type="number" min="1" max="60" step="1" required></label>
+<label>夜间开始（小时）<input id="clock-night-start" type="number" min="0" max="23" step="1" required></label>
+<label>夜间结束（小时）<input id="clock-night-end" type="number" min="0" max="23" step="1" required></label>
+<label>局刷最低温度（°C）<input id="clock-min-temp" type="number" min="-40" max="85" step="1" required></label>
+<label>局刷最高温度（°C）<input id="clock-max-temp" type="number" min="-40" max="85" step="1" required></label>
+<label>自动刷新<select id="clock-autonomous"><option value="true">开启</option><option value="false">关闭</option></select></label>
+<label>夜间模式<select id="clock-night"><option value="false">关闭</option><option value="true">开启</option></select></label>
+<label>温度保护<select id="clock-guard"><option value="true">开启</option><option value="false">关闭</option></select></label>
+</div>
+<button id="clock-save" class="strong" type="submit">保存时钟设置</button>
+<button id="clock-reload" type="button">读取最新状态</button>
+</form>
+<small>设置通过网关下次连接传入标签。温度保护受面板驱动的局刷安全范围约束。</small>
+</section>
+<section><h2>自定义模板</h2><label>新建画布<select id="canvas"><option value="212">2.13 寸 · 低分 212×104</option><option value="250">2.13 寸 · 高分 250×122</option><option value="400" selected>4.2 寸 · 400×300</option></select></label><button id="new-layout">载入示例</button><textarea id="definition" class="code" aria-label="自定义模板 JSON"></textarea>
+<button id="create">校验并创建</button><div id="validation" role="alert"></div></section>
+<section id="field-admin">
+<h2>文字字段与订阅</h2>
+<p>在网关的「远程字段」中选择已有字段，或选择「自定义字段」随模板创建。这里可修改全局字段的用途备注、权限和内容。用途备注也会随 REST 列表和详情返回。</p>
+<button id="fields-read">读取字段与回执</button>
+<div id="fields-table"></div>
+<button id="fields-patch" class="strong" hidden>提交修改</button>
+<p id="fields-message" role="status" style="white-space:pre-wrap"></p>
+<details id="field-edit"><summary>新建或编辑字段</summary>
+<div class="grid">
+<label>字段 ID<input id="f-id" placeholder="study_next" maxlength="64"></label>
+<label>用途备注<input id="f-purpose" placeholder="下一项任务" maxlength="120"></label>
+<label>分组 ID（可留空）<input id="f-group" list="field-groups" maxlength="64"><datalist id="field-groups"></datalist></label>
+<label>最多字符<input type="number" id="f-limit" min="1" max="80" value="24"></label>
+<label>初始文字<input id="f-value" maxlength="80"></label>
+<label>写入权限<select id="f-write"><option value="1">允许 Muse / REST 更新</option><option value="0">只读</option></select></label>
+</div><button id="field-define">保存字段</button><button id="field-reset">清空表单</button><button id="field-delete" hidden>删除字段</button></details>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let pictureRequest=0;
+let definitions=[], screens=[], current, imageUrl, clockDisplay='', clockLoad=0;
+const el=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;return node};
+const notice=text=>{$('status').textContent=text||''};
+function bleLabel(d){
+  const r=d.ble_rssi;
+  if(!Number.isInteger(r)||r>=0||r< -127)return '蓝牙 · 暂无读数';
+  const at=d.ble_rssi_at;
+  const age=Date.now()/1000-at;
+  const source={scan:'广播',connection:'连接'}[d.ble_rssi_source];
+  const quality=r>=-60?'强':r>=-75?'良好':r>=-85?'偏弱':'弱';
+  const when=!at?'采样时间未知':(age>=600?'旧读数 · ':'')+new Date(at*1000).toLocaleString();
+  return ['蓝牙 '+r+' dBm',quality,source,when].filter(Boolean).join(' · ');
+}
+function panelLabel(d){
+  const p=d.panel||d;
+  const size=p.size_in||(p.width===400?'4.2':'2.13');
+  const label=p.source==='configured'?'登记画布 ':p.width===212?'低分 ':p.width===250?'高分 ':'';
+  return size+' 寸 · '+label+p.width+'×'+p.height;
+}
+function renderSignals(rows){
+  $('ble-list').replaceChildren(...rows.map(d=>{
+    const box=el('div','');
+    box.append(el('strong',d.display_id),el('small',' · '+d.gateway_id+' · '+panelLabel(d)),
+      el('div',d.gateway_online===false?'暂无网关心跳':bleLabel(d)));
+    if(d.renderer)box.append(el('small','画面来源 · '+({local:'网关本地模板',vps:'VPS 整卡或整帧',protected:'标签原画面受保护'}[d.renderer])));
+    return box;
+  }));
+  $('ble-note').textContent='读取于 '+new Date().toLocaleTimeString()+' · 每 30 秒读取已上报的数据，读数越接近 0 信号越强。';
+  $('ble-panel').hidden=false;
+}
+async function readSignals(){
+  if($('ble-panel').hidden||document.hidden||$('ble-read').disabled)return;
+  const token=$('token').value;
+  $('ble-read').disabled=true;
+  try{
+    const {displays}=await api('/displays');
+    if(token===$('token').value)renderSignals(displays);
+  }catch{$('ble-note').textContent='暂时无法读取最新信号，保留上次结果。'}
+  finally{$('ble-read').disabled=false}
+}
+$('ble-read').onclick=readSignals;
+$('token').addEventListener('input',()=>{
+  definitions=[];screens=[];current=null;clockDisplay='';
+  $('ble-panel').hidden=true;$('ble-list').replaceChildren();
+  $('display').replaceChildren();$('template').replaceChildren();
+  $('slots').replaceChildren();$('binding').textContent='';
+  $('clock-settings').hidden=true;resetPicture();
+});
+setInterval(readSignals,30000);
+async function api(path,method='GET',body){
+  const r=await fetch('/v1'+path,{method,headers:{Authorization:'Bearer '+$('token').value,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+  if(!r.ok){const d=await r.json().catch(()=>({}));
+    if(r.status===409&&d.error==='field versions changed')throw Error('字段已有新内容（'+Object.keys(d.versions).join('、')+'），本次未提交。请先复制草稿，再重新读取字段。');
+    if(d.errors?.length)throw Error(d.errors.map(e=>[e.field_id,e.gateway_id,e.display_id,e.line?'第 '+e.line+' 行第 '+e.part+' 段':'',e.overflow_px?'超宽 '+e.overflow_px+' px':'',e.missing?'缺字 '+e.missing:'',e.max_chars&&e.actual_chars>e.max_chars?'最多 '+e.max_chars+' 字':'',e.reason].filter(Boolean).join(' · ')).join('\n'));
+    throw Error(d.error||'HTTP '+r.status)}
+  return (r.headers.get('Content-Type')||'').includes('image/png')?r.blob():r.json();
+}
+const selected=()=>definitions.find(t=>t.id===$('template').value);
+function fields(){
+  const t=selected();$('slots').replaceChildren();
+  const isNotice=t?.id==='notice';
+  $('notice-duration').hidden=!isNotice;
+  $('bind').textContent=isNotice?'发送限时通知':'绑定模板';
+  $('save').hidden=isNotice;
+  if(!t)return;
+  for(const def of t.slots){
+    const label=el('label',def.name+(def.source?' · 自动填充':''));const input=document.createElement(def.type==='list'||def.type==='progress'?'textarea':'input');
+    input.name=def.name;input.dataset.kind=def.type;
+    if(def.type==='number')input.type='number';else if(def.type==='date')input.type='date';
+    else if(def.type==='text'&&def.max_len)input.maxLength=def.max_len;
+    const saved=(current?.template_id===t.id?current.values[def.name]:undefined);
+    input.dataset.override=String(saved!==undefined);
+    if(saved!==undefined) input.placeholder='清空后恢复自动值或默认值';
+    input.value=saved===undefined?'':typeof saved==='object'?JSON.stringify(saved):saved;
+    label.append(input);$('slots').append(label);
+  }
+}
+function opts(){
+  const screen=screens.find(d=>d.display_id===$('display').value);
+  $('template').replaceChildren();
+  if(!screen)return;
+  const w=screen.panel?.width??screen.width,h=screen.panel?.height??screen.height;
+  for(const t of definitions.filter(t=>t.canvas.any||(t.canvases||[t.canvas]).some(c=>c.w===w&&c.h===h&&c.colors===screen.colors))){
+    const opt=el('option',t.name+' · '+t.id);opt.value=t.id;$('template').append(opt);
+  }
+  if([...$('template').options].some(o=>o.value===current?.template_id)) $('template').value=current.template_id;
+  fields();
+}
+async function state(){
+  resetPicture();
+  const id=$('display').value;
+  const response=await api('/displays/get_state','POST',{display_id:id});
+  if(id!==$('display').value)return;
+  current=response.binding;
+  $('binding').textContent='当前绑定 '+current.template_id+
+    (response.display?.panel?.source==='clock'?'。检测到独立时钟，支持经典时钟和临时通知。其他整屏模板需先在网关切换到整帧模式。':'');
+  opts();
+  await loadClock(id);
+}
+const clockNumbers={sync_interval_seconds:'clock-sync',telemetry_interval_seconds:'clock-telemetry'};
+const policyNumbers={interval_minutes:'clock-interval',full_interval_minutes:'clock-full',max_partials:'clock-partials',
+  night_start_hour:'clock-night-start',night_end_hour:'clock-night-end',night_interval_minutes:'clock-night-interval',
+  min_temp:'clock-min-temp',max_temp:'clock-max-temp'};
+const policyFlags={autonomous_enabled:'clock-autonomous',night_enabled:'clock-night',temp_guard:'clock-guard'};
+const clockDate=value=>value?new Date(value*1000).toLocaleString():'尚未采集';
+async function loadClock(id){
+  const request=++clockLoad;
+  clockDisplay='';$('clock-settings').hidden=true;$('clock-save').disabled=true;
+  const screen=screens.find(d=>d.display_id===id);
+  if(!screen||![212,250].includes(screen.width)||screen.panel&&!screen.clock)return;
+  const result=await api('/clock/'+encodeURIComponent(id));
+  if(request!==clockLoad||id!==$('display').value)return;
+  for(const [key,input] of Object.entries(clockNumbers))$(input).value=result.config[key];
+  for(const [key,input] of Object.entries(policyNumbers))$(input).value=result.config.policy[key];
+  for(const [key,input] of Object.entries(policyFlags))$(input).value=String(result.config.policy[key]);
+  const data=result.telemetry;
+  const details=data?[
+    '电压 '+(data.battery_mv==null?'暂无读数':data.battery_mv+' mV'),
+    '温度 '+(data.temperature_c==null?'暂无读数':data.temperature_c+' °C'),
+    '最近刷新 '+({full:'全刷',partial_bw:'局刷',unknown:'未知'}[data.last_refresh_mode]||'未知'),
+    '连续局刷 '+data.partial_count+' 次',
+    '采集于 '+clockDate(data.sampled_at),
+    '服务器接收于 '+clockDate(result.telemetry_received_at)
+  ].join(' · '):'尚未收到标签数据，请在网关中选择独立时钟模式并连接标签。';
+  $('clock-status').textContent=details+(result.layout.supported?'':'。'+result.layout.reason);
+  clockDisplay=id;$('clock-settings').hidden=false;$('clock-save').disabled=false;
+}
+const run=fn=>async(...args)=>{try{notice('正在处理');await fn(...args);notice('')}catch(e){notice(e.message)}};
+const qw=k=>document.getElementById('qw-'+k);
+const feedKeys=['current','daily','alerts'];
+const minuteText=n=>[Math.floor(n/60),n%60].map(x=>String(x).padStart(2,'0')).join(':');
+function readPlan(){
+  const mode=qw('policy').value;
+  const plan={mode};
+  for(const k of [...feedKeys,'floor'])plan[k]=qw(k).valueAsNumber;
+  for(const k of ['start','end'])plan[k]=qw(k).valueAsNumber/60000;
+  return plan;
+}
+function updateBudget(){
+  const p=readPlan(),timed=['slow','pause'].includes(p.mode);
+  for(const k of ['start','end','floor',...feedKeys]){
+    const disabled=k==='floor'?p.mode!=='slow':feedKeys.includes(k)?p.mode==='manual':!timed;
+    qw(k).disabled=disabled;
+    if(disabled&&!qw(k).value)qw(k).value=qw(k).defaultValue;
+  }
+  qw('end').setCustomValidity(timed&&p.end===p.start?'闲时起止时间不能相同':'');
+  if(!qw('plan').checkValidity()){qw('budget').textContent='请检查时间和间隔';return}
+  const idle=timed?(p.end-p.start+1440)%1440:0;
+  const count=feedKeys.reduce((n,k)=>n+(1440-idle)/p[k]+(p.mode==='slow'?idle/Math.max(p.floor,p[k]):0),0);
+  qw('budget').textContent=p.mode==='manual'?'不自动请求天气，预警也需手动更新':'启用后预计每天约 '+Math.round(count)+' 次和风请求';
+}
+qw('plan').oninput=updateBudget;
+function showPlan(s,d,reset){
+  const p=d?.schedule||s.schedule;
+  qw('controls').hidden=!p;
+  if(!p)return;
+  if(reset){
+    for(const k of [...feedKeys,'floor','start','end']){
+      qw(k).defaultValue=qw(k).value=['start','end'].includes(k)?minuteText(p[k]):p[k];
+    }
+    qw('policy').value=p.mode;
+    qw('result').textContent='';
+    updateBudget();
+  }
+  const running=['queued','running'].includes(s.manual);
+  qw('refresh').disabled=!['key','jwt'].includes(s.mode)||running||!!(d&&(!d.online||d.pending||d.refresh_pending));
+  const result={queued:'等待更新',running:'正在更新',success:'三项更新成功',failed:'更新未完成，请查看各项状态',blocked:'暂不可更新，请检查限流、凭据或重试时间',unknown:'重启前的更新结果未知'}[s.manual];
+  const policy=d?.plan_pending?'频率等待同步':s.schedule?.mode==='manual'?'仅手动':s.idle_hours?(s.schedule.mode==='slow'?'闲时降频中':'闲时暂停中'):'正常时段';
+  const progress=d?.refresh_pending?'已提交，等待网关接收':d?.refresh_expired?'更新请求已过期':result;
+  qw('progress').textContent=[policy,progress,!d?.refresh_pending&&!d?.refresh_expired&&s.manual_at?new Date(s.manual_at*1000).toLocaleString():''].filter(Boolean).join(' · ');
+}
+async function controlWeather(save){
+  const d=activeGateway();
+  if(!d?.supported)return;
+  qw('apply').disabled=qw('refresh').disabled=qw('gateway').disabled=true;
+  try{
+    const url='/admin/qweather/'+encodeURIComponent(d.gateway);
+    if(save)await api(url+'/schedule','PUT',{plan_revision:d.plan_revision,schedule:readPlan()});
+    else await api(url+'/refresh','POST',{});
+    await loadWeather(false);
+    qw('result').textContent=save?'频率已保存，等待网关同步。':'';
+  }catch(e){qw('result').textContent=e.message}
+  finally{qw('apply').disabled=qw('gateway').disabled=false;if(activeGateway())renderWeatherPanel(false)}
+}
+qw('plan').onsubmit=e=>{e.preventDefault();return controlWeather(true)};
+qw('refresh').onclick=()=>controlWeather(false);
+let savedWeather={};
+function weatherMode(){
+  const mode=qw('mode').value;
+  for(const id of ['id','host','lat','lon','iss','sub','kid','secret','pem']){
+    const jwtOnly=['iss','sub','kid','pem'].includes(id);
+    const show=mode!=='off'&&(!jwtOnly||mode==='jwt')&&(id!=='id'||!qw('id').dataset.gateway);
+    qw(id).parentElement.hidden=!show;
+    qw(id).disabled=!show;
+    qw(id).required=show&&!['secret','pem'].includes(id);
+  }
+  qw('label').textContent=mode==='jwt'?'Ed25519 私钥（64 位十六进制种子）':'API Key';
+  qw('secret').placeholder=mode===savedWeather.mode&&savedWeather.credential?'••••••••  留空沿用':'请输入新凭据';
+  qw('secret').value=qw('pem').value='';
+  qw('save').textContent=mode==='off'?'停用并删除配置':'保存天气配置';
+}
+qw('mode').onchange=weatherMode;
+function showWeather(config,targets){
+  qw('id').dataset.gateway=targets?'':'1';
+  targets=targets||[];
+  savedWeather=config||{};
+  qw('mode').value=savedWeather.mode==='jwt'?'jwt':'key';
+  qw('id').replaceChildren(...targets.map(id=>new Option(id,id)));
+  if(targets.includes(savedWeather.id))qw('id').value=savedWeather.id;
+  for(const k of ['host','iss','sub','kid'])qw(k).value=savedWeather[k]||'';
+  for(const k of ['lat','lon'])qw(k).value=Number.isInteger(savedWeather[k])?savedWeather[k]/100:'';
+  weatherMode();
+}
+async function weatherInput(){
+  const mode=qw('mode').value;
+  if(mode==='off'){
+    if(!confirm('删除配置并恢复 VPS 原有五行内容？'))return null;
+    return {mode};
+  }
+  const data={mode,host:qw('host').value.trim().toLowerCase().replace(/^https:\/\//,'').replace(/\/$/,'')};
+  if(!qw('id').disabled){data.id=qw('id').value;if(!data.id)throw Error('旧版网关需要先启用屏幕');}
+  if(data.host.length>120||!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+qweatherapi\.com$/.test(data.host))throw Error('请核对和风专属 API Host');
+  for(const k of ['lat','lon']){
+    const n=qw(k).valueAsNumber;
+    if(!Number.isFinite(n)||Math.abs(n)>(k==='lat'?90:180))throw Error('请核对经纬度');
+    data[k]=Math.round(n*100);
+  }
+  data.secret=qw('secret').value.trim();
+  if(mode==='jwt'){
+    for(const k of ['iss','sub','kid'])data[k]=qw(k).value.trim();
+    if(!/^Q[A-Za-z0-9]{9}$/.test(data.iss)||![data.kid,data.sub].every(v=>/^[\w-]{1,32}$/.test(v)))throw Error('请检查开发者、项目和凭据 ID');
+    const file=qw('pem').files[0];
+    if(file){
+      if(data.secret)throw Error('请在文件和手动输入之间任选一种');
+      try{
+        if(file.size>4096)throw Error();
+        const raw=(await file.text()).replace(/-----(BEGIN|END) PRIVATE KEY-----|\s/g,'');
+        const der=Array.from(atob(raw),c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
+        if(!/^302e020100300506032b657004220420[0-9a-f]{64}$/.test(der))throw Error();
+        data.secret=der.slice(-64);
+      }catch{throw Error('请使用未加密的 Ed25519 PKCS#8 PEM 私钥')}
+    }
+  }
+  if(!data.secret){
+    if(savedWeather.mode!==mode||!savedWeather.credential||savedWeather.host!==data.host)throw Error('首次配置、切换认证或更换 Host 请填写凭据');
+    data.keep=true;
+  }else if(!(mode==='jwt'?/^[0-9a-f]{64}$/i:/^[\w-]{8,128}$/).test(data.secret))throw Error('凭据格式无效');
+  return data;
+}
+let weatherGateways=[];
+const activeGateway=()=>weatherGateways.find(g=>g.gateway===qw('gateway').value);
+function renderWeatherPanel(reset=true){
+  const d=activeGateway();
+  qw('editor').hidden=!d?.supported;
+  if(!d?.supported){qw('status').textContent='此网关尚未接入天气管理。';return}
+  const s=d.status;
+  showPlan(s,d,reset);
+  const sync=d.pending?'等待下发 #'+d.revision:({local:'网关已在本地修改，再次保存会覆盖本地设置',idle:'尚未配置',saved:'已保存 #'+s.revision,rejected:'网关未接受，请核对配置后重新保存'}[s.result]);
+  const messages=[(d.online?'在线':'离线')+' · '+clockDate(d.seen)+' · '+sync,
+    '网关当前使用 '+({off:'未启用',key:'API Key',jwt:'JWT',invalid:'配置损坏'}[s.mode])+(s.scope==='gateway'?' · 全网关共享':s.display?' · '+s.display:'')];
+  if(s.codes.length){
+    const errors={'-101':'数据格式异常','-102':'签名失败','-103':'内存不足','-104':'观测时间无效','-105':'观测时间超出范围','-106':'温度无效','-107':'天气名称不适配','-108':'风级无效',401:'凭据无效',403:'无权限',429:'已限流'};
+    messages.push(s.codes.map((c,i)=>['实况','今日温度','预警'][i]+' '+(errors[c]||(c<0?'连接失败':c||'等待请求'))).join(' · '));
+    messages.push((s.ready?(s.stale?'使用缓存，可能过期':'天气就绪'):'等待完整天气')+' · 观测时间 '+clockDate(s.observed));
+  }
+  qw('status').textContent=messages.join('\n');
+  if(reset)showWeather(d.config,s.targets);
+}
+async function loadWeather(reset=true){
+  const old=activeGateway();
+  const data=(await api('/admin/qweather')).gateways;
+  if(!reset&&old!==activeGateway())return;
+  weatherGateways=data;
+  qw('gateway').replaceChildren(...data.map(d=>new Option(d.gateway+(d.supported?'':' · 未接入'),d.gateway)));
+  qw('gateway').value=data.find(d=>d.gateway===old?.gateway)?.gateway||data.find(d=>d.supported)?.gateway||data[0]?.gateway||'';
+  qw('panel').hidden=false;
+  renderWeatherPanel(reset);
+}
+qw('read').onclick=run(()=>loadWeather());
+qw('gateway').onchange=()=>{qw('feedback').textContent='';renderWeatherPanel()};
+$('token').oninput=()=>{weatherGateways=[];qw('panel').hidden=true;showWeather({},[])};
+qw('form').onsubmit=run(async e=>{
+  e.preventDefault();
+  const d=activeGateway();
+  if(!d?.supported)return;
+  qw('save').disabled=qw('gateway').disabled=true;
+  try{
+    const data=await weatherInput();if(!data)return;
+    const reply=await api('/admin/qweather/'+encodeURIComponent(d.gateway),'PUT',{...data,revision:d.revision});
+    qw('secret').value=qw('pem').value='';
+    qw('feedback').textContent='VPS 已保存 #'+reply.revision+'，等待网关回执。';
+    await loadWeather();
+  }catch(error){qw('feedback').textContent=error.message}
+  finally{qw('save').disabled=qw('gateway').disabled=false}
+});
+setInterval(async()=>{
+  const d=activeGateway();if(!d?.supported||document.hidden||qw('save').disabled||qw('apply').disabled)return;
+  const wasPending=d.pending,wasPlan=d.plan_pending;
+  if(!wasPending&&!wasPlan&&!d.refresh_pending&&!['queued','running'].includes(d.status.manual))return;
+  try{
+    const next=(await api('/admin/qweather')).gateways.find(g=>g.gateway===d.gateway);
+    if(activeGateway()!==d||!next||next.revision!==d.revision)return;
+    Object.assign(d,next);renderWeatherPanel(false);
+    if(wasPlan&&!next.plan_pending)qw('result').textContent='网关已同步频率。';
+    if(wasPending&&!next.pending)qw('feedback').textContent=next.status.result==='saved'?'网关已保存。请求结果以上方状态为准。':'请查看网关回执。';
+  }catch{}
+},10000);
+$('load').onclick=run(async()=>{
+  [definitions,screens]=await Promise.all([api('/templates').then(r=>r.templates),api('/displays').then(r=>r.displays)]);
+  renderSignals(screens);
+  $('display').replaceChildren(...screens.map(d=>{const o=el('option',d.display_id+' · '+panelLabel(d));o.value=d.display_id;return o}));
+  if(screens.length)await state();else{$('binding').textContent='当前无已登记屏幕';$('template').replaceChildren();$('slots').replaceChildren()}
+  await loadWeather();
+});
+$('slots').onsubmit=e=>e.preventDefault();
+$('display').onchange=run(state);$('template').onchange=fields;
+$('clock-reload').onclick=run(()=>loadClock($('display').value));
+$('clock-form').onsubmit=run(async event=>{
+  event?.preventDefault();
+  const id=$('display').value;
+  if(!clockDisplay||clockDisplay!==id)throw Error('请先读取此屏幕的时钟设置');
+  if(!$('clock-form').reportValidity())return;
+  const config={policy:{}};
+  for(const [key,input] of Object.entries(clockNumbers))config[key]=$(input).valueAsNumber;
+  for(const [key,input] of Object.entries(policyNumbers))config.policy[key]=$(input).valueAsNumber;
+  for(const [key,input] of Object.entries(policyFlags))config.policy[key]=$(input).value==='true';
+  $('clock-save').disabled=true;
+  try{
+    await api('/clock/config','POST',{display_id:id,config});
+    if(id===$('display').value)await loadClock(id);
+  }finally{
+    if(id===$('display').value)$('clock-save').disabled=false;
+  }
+});
+function values(){
+  return Object.fromEntries([...$('slots').elements].filter(i=>i.value!==''||i.dataset.override==='true').map(i=>[i.name,
+    i.value===''?null:i.dataset.kind==='number'?Number(i.value):['list','progress','bool'].includes(i.dataset.kind)?JSON.parse(i.value):i.value]));
+}
+function resetPicture(note='选择查看屏幕画面或试排模板。'){
+  ++pictureRequest;
+  if(imageUrl)URL.revokeObjectURL(imageUrl);
+  imageUrl=null;$('image').hidden=true;$('image').removeAttribute('src');
+  $('picture-status').textContent=note;
+  return pictureRequest;
+}
+function showPicture(seq,blob,note){
+  if(seq!==pictureRequest)return;
+  imageUrl=URL.createObjectURL(blob);$('image').src=imageUrl;$('image').hidden=false;
+  $('picture-status').textContent=note;
+}
+async function readPicture(stored){
+  const screen=screens.find(s=>s.display_id===$('display').value);
+  if(!screen)return resetPicture('请先连接并选择屏幕。');
+  const seq=resetPicture('正在读取…');
+  try{
+    const path='/v1/gateways/'+encodeURIComponent(screen.gateway_id)+'/displays/'+encodeURIComponent(screen.display_id);
+    const r=await fetch(path+(stored?'/vps-frame.png':'/preview.png'),{
+      headers:{Authorization:'Bearer '+$('token').value},cache:'no-store'});
+    if(!r.ok){
+      const error=await r.json().catch(()=>({}));
+      if(seq!==pictureRequest)return;
+      if(r.status===409&&!stored&&['local','protected'].includes(error.renderer))
+        return resetPicture('暂无可核对的本地快照。请在网关屏幕卡片查看共享权限和回执状态。');
+      throw Error(r.status===409?'没有可用的服务器留存图。':error.error||'读取失败');
+    }
+    const h=k=>r.headers.get('X-'+k);
+    const simulation=h('Preview-Source')==='gateway_simulation';
+    const local=simulation||h('Preview-Source')==='gateway_snapshot';
+    const source=simulation?'动态模拟 · 推算时间 '+h('Simulated-Local-Time').replace('T',' ')+
+      ' · 采样 '+clockDate(Number(h('Sampled-At')))+' · 底图确认 '+clockDate(Number(h('Confirmed-At'))):
+      local?'网关确认快照 · '+clockDate(Number(h('Confirmed-At'))):
+      (stored?'VPS 留存图':'VPS 目标图')+' · 第 '+h('Frame-Version')+' 版';
+    const status=h('Gateway-Online')==='false'?'网关离线，显示缓存':
+      local?(h('Display-Online')==='true'?'近期见过标签':'近期未采样'):
+      h('In-Sync')==='true'?'版本已同步':'未确认与屏幕一致';
+    showPicture(seq,await r.blob(),[screen.display_id,panelLabel(screen),source,status].join(' · '));
+  }catch(e){if(seq===pictureRequest)resetPicture(e.message)}
+}
+$('read-picture').onclick=()=>readPicture(false);
+$('read-vps').onclick=()=>readPicture(true);
+$('preview').onclick=run(async()=>{
+  const t=selected();if(!t)throw Error('请先选择模板');
+  const seq=resetPicture('正在试排…');
+  try{
+    const p=await api('/templates/'+t.id+'/preview','POST',{display_id:$('display').value,values:values()});
+    showPicture(seq,p,'模板试排 · 未写屏');
+  }catch(e){if(seq===pictureRequest)resetPicture(e.message);throw e}
+});
+$('bind').onclick=run(async()=>{
+  const t=selected();if(!t)throw Error('请先选择模板');
+  if(t.id==='notice'){
+    const ttl=$('notice-seconds').valueAsNumber;
+    const content=values();
+    if(!Number.isInteger(ttl)||ttl<1)throw Error('通知有效期需要是正整数');
+    if(!Object.values(content).some(value=>value?.trim()))throw Error('请输入通知文字');
+    await api('/displays/set_content','POST',{display_id:$('display').value,values:content,expires_at:Math.floor(Date.now()/1000)+ttl});
+    await state();
+  }else if(confirm('绑定后将提交新模板画面，是否继续？')){
+    await api('/displays/'+$('display').value+'/template','PUT',{template_id:t.id});
+    await state();
+  }
+});
+$('save').onclick=run(async()=>{
+  const t=selected();if(!t)throw Error('请先选择模板');
+  if(current.template_id!==t.id)throw Error('请先绑定该模板');
+  await api('/displays/set_content','POST',{display_id:$('display').value,values:values()});await state();
+});
+function seedLayout(){
+  const w=Number($('canvas').value),h={212:104,250:122,400:300}[w];
+  $('definition').value=JSON.stringify({id:'custom-board-'+w,name:'自定义板',canvas:{w,h,colors:'bwr'},
+    slots:[{name:'title',type:'text',max_len:24,layer:'red'}],layout:{elements:[
+      {type:'text',slot:'title',x:12,y:20,font_size:w===400?28:16,max_width:w-24,shrink_to_fit:true}
+    ]}},null,2);
+}
+$('new-layout').onclick=()=>{if(confirm('载入示例会替换下方草稿，继续吗？'))seedLayout()};
+seedLayout();
+$('create').onclick=async()=>{
+  try{
+    const result=await api('/templates','POST',JSON.parse($('definition').value));$('validation').textContent='已创建 '+result.id;
+    definitions=(await api('/templates')).templates;opts();
+    if([...$('template').options].some(o=>o.value===result.id)){$('template').value=result.id;fields()}
+  }catch(e){$('validation').textContent=e.message}
+};
+
+let fieldEdits=[];
+function fieldForm(f){
+  $('field-edit').open=true;
+  $('f-id').value=f?.field_id||'';$('f-id').disabled=!!f;
+  $('f-purpose').value=f?.purpose||'';$('f-group').value=f?.group_id||'';
+  $('f-limit').value=f?.max_chars||24;$('f-write').value=f?.writable===false?'0':'1';
+  $('f-value').disabled=!!f;$('f-value').value=f?.value||'';
+  $('field-delete').hidden=!f;
+}
+const fieldAction=fn=>async()=>{
+  const token=$('token').value;
+  try{await fn();if(token===$('token').value)await fetchFields()}
+  catch(err){if(token===$('token').value)$('fields-message').textContent=err.message}
+};
+async function fetchFields(){
+  const token=$('token').value;
+  const {fields,targets,groups}=await api('/fields/manage');
+  if(token!==$('token').value)return;
+  const root=$('fields-table');root.replaceChildren();fieldEdits=[];
+  $('field-groups').replaceChildren(...groups.map(g=>new Option(g,g)));
+  for(const f of fields){
+    const row=el('div','');row.style.cssText='padding:12px 0;border-bottom:1px solid #dedbd1;overflow-wrap:anywhere';
+    const edit=el('button','设置');edit.onclick=()=>fieldForm(f);
+    const input=el('input','');input.value=f.value;input.disabled=!f.writable;
+    input.setAttribute('aria-label',f.field_id);
+    const label=el('label',[f.group_id||'未分组',f.field_id,f.purpose].join(' · '));label.append(input);
+    const desc=el('small','上限 '+f.effective_max_chars+' 字符 · 约 '+f.han_capacity+' 汉字 · v'+f.version+' ');
+    row.append(label,desc,edit);
+    if(!f.slots.length)row.append(el('p','暂无订阅'));
+    for(const s of f.slots){
+      const target=targets.find(t=>t.gateway_id===s.gateway_id&&t.display_id===s.display_id);
+      row.append(el('div',s.gateway_id+' / '+s.display_id+' · 第 '+s.line+' 行第 '+s.part+' 段 · '+s.limit+' px · '+(target?.pending?'等待网关确认':'上次核对一致')));
+    }
+    root.append(row);fieldEdits.push({f,input});
+  }
+  $('fields-patch').hidden=!fields.length;
+  $('fields-message').textContent=fields.length+' 个字段 · '+targets.filter(t=>t.pending).length+' 块屏待确认';
+}
+$('fields-read').onclick=fieldAction(async()=>{});
+$('field-reset').onclick=()=>fieldForm();
+$('field-define').onclick=fieldAction(async()=>{
+  const id=$('f-id').value.trim().toLowerCase();
+  if(!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id))throw Error('字段 ID 需要以字母或数字开头，只能使用英文、数字、下划线和横杠');
+  const body={purpose:$('f-purpose').value.trim(),group_id:$('f-group').value.trim().toLowerCase(),max_chars:Number($('f-limit').value),writable:$('f-write').value==='1'};
+  if(!$('f-id').disabled)body.value=$('f-value').value;
+  await api('/fields/'+id,'PUT',body);fieldForm();$('field-edit').open=false;
+});
+$('field-delete').onclick=fieldAction(async()=>{
+  const id=$('f-id').value.trim().toLowerCase();
+  if(!id||!$('f-id').disabled||!confirm('确认删除字段 '+id+'？仍在订阅中的字段会被拒绝。'))return;
+  await api('/fields/'+encodeURIComponent(id),'DELETE');fieldForm();$('field-edit').open=false;
+});
+$('fields-patch').onclick=fieldAction(async()=>{
+  const values={},capabilities={},if_versions={};
+  for(const {f,input} of fieldEdits)if(f.writable&&input.value!==f.value){
+    values[f.field_id]=input.value;capabilities[f.field_id]=f.capability;if_versions[f.field_id]=f.version;
+  }
+  if(Object.keys(values).length)await api('/fields','PATCH',{values,capabilities,if_versions});
+});
+$('token').addEventListener('input',()=>{
+  fieldEdits=[];$('fields-table').replaceChildren();$('fields-patch').hidden=true;
+  $('fields-message').textContent='';fieldForm();$('field-edit').open=false;
+});
+</script>

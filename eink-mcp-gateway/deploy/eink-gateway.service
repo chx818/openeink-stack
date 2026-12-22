@@ -1,0 +1,24 @@
+[Unit]
+Description=E-ink display REST API
+After=network.target
+
+[Service]
+User=eink-gateway
+Group=eink-gateway
+WorkingDirectory=/opt/eink-gateway/vps
+Environment=EINK_CONFIG=/etc/eink-gateway/config.json
+Environment=EINK_TOKEN_HASHES=/etc/eink-gateway/tokens.json
+Environment=EINK_DB=/var/lib/eink-gateway/state.sqlite3
+Environment=EINK_AUDIT_LOG=/var/log/eink-gateway/audit.log
+ExecStart=/bin/sh -c 'extra=""; /usr/bin/gunicorn --help 2>&1 | grep -q -- --no-control-socket && extra="--no-control-socket"; exec /usr/bin/gunicorn --bind 127.0.0.1:8765 --workers 1 --threads 4 --limit-request-field_size 8190 $extra "production:start()"'
+Restart=on-failure
+UMask=0027
+StateDirectory=eink-gateway
+LogsDirectory=eink-gateway
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

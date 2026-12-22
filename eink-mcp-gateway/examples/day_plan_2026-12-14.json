@@ -1,0 +1,33 @@
+{
+  "site": "office",
+  "plan_date": "2026-12-14",
+  "countdowns": [
+    {
+      "label": "图书馆活动",
+      "target_date": "2027-01-09"
+    }
+  ],
+  "schedule": [
+    {
+      "start": "09:00",
+      "end": "09:45",
+      "label": "团队例会",
+      "kind": "other"
+    },
+    {
+      "start": "14:00",
+      "end": "14:45",
+      "label": "阅读时间",
+      "kind": "study"
+    }
+  ],
+  "xl3_bottom": {
+    "minimum_task": "整理三条笔记",
+    "week_progress": {
+      "done": 1,
+      "total": 3
+    }
+  },
+  "weather_condition": "多云",
+  "temp_range": "12~19°"
+}

@@ -1,0 +1,53 @@
+{
+    "panel":  "xl3n",
+    "m3_experimental":  false,
+    "full_link_complete":  true,
+    "built_utc":  "2026-12-20T07:22:24.822452+00:00",
+    "hardware_tested":  false,
+    "sha256":  "565ae85c8cba3325f7c47ae51dccb02cd1b626b9b847b24303d942408af1eb7c",
+    "image_bytes":  131072,
+    "reset_vector":  "0x10cd9",
+    "stack_pointer":  "0x20004000",
+    "memory":  {
+                   "FLASH":  {
+                                 "origin":  0,
+                                 "length":  126976,
+                                 "used":  94589,
+                                 "unused":  32387
+                             },
+                   "FLASH_LAST_PAGE":  {
+                                           "origin":  126976,
+                                           "length":  4096,
+                                           "used":  88,
+                                           "unused":  4008
+                                       },
+                   "SRAM":  {
+                                "origin":  536870912,
+                                "length":  17408,
+                                "used":  12258,
+                                "unused":  5150
+                            }
+               },
+    "heap":  {
+                 "heapStart":  536882932,
+                 "heapEnd":  536887296,
+                 "aligned_capacity":  4360
+             },
+    "protocol_version":  1,
+    "geometry":  [
+                     400,
+                     300
+                 ],
+    "partial_enabled":  true,
+    "refresh_policy":  "gateway",
+    "max_partial_quota":  0,
+    "partial_counter":  "saturating uint16; observation only",
+    "artifact_sha256":  {
+                            "firmware.out":  "f9f41aaf556e399ca498aa997e1f13acde7bdf015015fb7963df32b10e74a541",
+                            "firmware.hex":  "559af982ea3e398287333cf95e1fdbb2bffca862a8f7bad14ffecef706dc2f32",
+                            "firmware.bin":  "565ae85c8cba3325f7c47ae51dccb02cd1b626b9b847b24303d942408af1eb7c",
+                            "firmware.map":  "7ff692c925fed5136311be2e44f79906be53bb06c52964296d7aeaa80ee472a8",
+                            "link-info.xml":  "4fbff25596258a4e95e72b7af8a592f9852fd240251b587ed9cd49c1a3c2475a",
+                            "build-evidence.zip":  "a827de82bd747beb1fd2066306145e2225e5fc7e308f439ac869e43ea2b69b6c"
+                        }
+}

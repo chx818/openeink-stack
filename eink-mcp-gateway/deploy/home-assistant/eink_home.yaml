@@ -1,0 +1,39 @@
+# Load this file as a Home Assistant package.
+rest:
+  - resource: !secret eink_home_status_url
+    headers:
+      Authorization: !secret eink_home_authorization
+    scan_interval: 30
+    timeout: 10
+    binary_sensor:
+      - name: E-ink Home Gateway Online
+        unique_id: eink_gw_home_online
+        device_class: connectivity
+        value_template: "{{ value_json.online }}"
+    sensor:
+      - name: E-ink Home Gateway Last Seen
+        unique_id: eink_gw_home_last_seen
+        device_class: timestamp
+        availability: "{{ value_json.last_seen is not none }}"
+        value_template: "{{ value_json.last_seen | timestamp_utc(default=none) }}"
+      - name: E-ink Home XL3N Applied Version
+        unique_id: eink_home_xl3n_applied_version
+        value_template: "{{ value_json.displays['home-xl3n'].applied_version }}"
+        json_attributes_path: "$.displays['home-xl3n']"
+        json_attributes:
+          - desired_version
+          - in_sync
+          - last_seen
+          - battery_pct
+          - battery_mv
+          - partial_count_since_full
+          - ble_rssi
+          - ble_rssi_at
+          - ble_rssi_source
+          - last_error
+      - name: E-ink Home XL3N Battery
+        unique_id: eink_home_xl3n_battery
+        device_class: battery
+        unit_of_measurement: "%"
+        availability: "{{ value_json.displays['home-xl3n'].battery_pct is not none }}"
+        value_template: "{{ value_json.displays['home-xl3n'].battery_pct }}"

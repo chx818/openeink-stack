@@ -1,0 +1,32 @@
+{
+  "chip": "TLSR8359F512ET32",
+  "panel": "Stellar-M3@ E31A 122x250 candidate",
+  "refresh": "minute-100-byte-8-frame",
+  "hardware_tested": false,
+  "pinout_verified": false,
+  "flash_bytes": 524288,
+  "card_pages": [
+    "0x70000",
+    "0x71000"
+  ],
+  "image_pages": [
+    "0x72000",
+    "0x73000"
+  ],
+  "partial_scratch": "0x74000",
+  "mac_page": "0x76000",
+  "size": 79000,
+  "sha256": "07d38f4e92fd0fc993dca80a08416529d3ff00b9b9d1f34d7cb2e620726d07e6",
+  "sdk_commit": "903fd6174e858d5fdd70c7ad66cbce14c06c29f8",
+  "compiler": "tc32-elf-gcc.exe (GCC) 4.5.1-tc32-1.3",
+  "policy_version": 1,
+  "policy_opcodes": [
+    "0x53",
+    "0x54"
+  ],
+  "telemetry_opcode": "0x55",
+  "refresh_policy": "persisted autonomous interval, night interval, full-age and partial-count quotas",
+  "partial_counter": "successful partials since last successful full, per boot",
+  "successful_refresh_counter": "successful full and partial refreshes, per boot",
+  "policy_storage": "CRC-protected suffix in atomically committed legacy card sector"
+}

@@ -1,0 +1,78 @@
+{
+    "panel":  "m3",
+    "m3_experimental":  true,
+    "full_link_complete":  true,
+    "built_utc":  "2026-12-20T06:11:09.941199+00:00",
+    "hardware_tested":  false,
+    "sha256":  "0cb285725fc9469ddefcfe5833eacf1a348883b73b7c5e6026ffd954912c0e0f",
+    "image_bytes":  131072,
+    "reset_vector":  "0x12619",
+    "stack_pointer":  "0x20004000",
+    "memory":  {
+                   "FLASH":  {
+                                 "origin":  0,
+                                 "length":  102400,
+                                 "used":  98689,
+                                 "unused":  3711
+                             },
+                   "FLASH_LAST_PAGE":  {
+                                           "origin":  126976,
+                                           "length":  4096,
+                                           "used":  88,
+                                           "unused":  4008
+                                       },
+                   "SRAM":  {
+                                "origin":  536870912,
+                                "length":  17408,
+                                "used":  11910,
+                                "unused":  5498
+                            }
+               },
+    "heap":  {
+                 "heapStart":  536882584,
+                 "heapEnd":  536887296,
+                 "aligned_capacity":  4712
+             },
+    "protocol_version":  1,
+    "geometry":  [
+                     104,
+                     212
+                 ],
+    "partial_enabled":  true,
+    "refresh_policy":  "persisted autonomous interval, night interval, full-age and partial-count quotas",
+    "max_partial_quota":  59,
+    "partial_counter":  "successful partials since last successful full, per boot",
+    "protocol":  "M3C",
+    "policy_version":  1,
+    "policy_opcodes":  [
+                           "0x53",
+                           "0x54"
+                       ],
+    "telemetry_opcode":  "0x55",
+    "successful_refresh_counter":  "successful full and partial refreshes, per boot",
+    "policy_storage":  "CRC-protected suffix in atomically committed legacy card sector",
+    "programming_image_excluded_sectors":  [
+                                               106496,
+                                               110592,
+                                               114688,
+                                               118784,
+                                               122880
+                                           ],
+    "partial_scratch":  102400,
+    "image_sectors":  [
+                          106496,
+                          110592
+                      ],
+    "card_sectors":  [
+                         114688,
+                         118784
+                     ],
+    "artifact_sha256":  {
+                            "firmware.out":  "fda6e4f337b11a34bee87a589cffd8edf04d635a855f5be7cfe03266965e1111",
+                            "firmware.hex":  "aa95d66b908a304b301af47d77ef89a702708f6df6bc3cd52dd6e937eba50a39",
+                            "firmware.bin":  "0cb285725fc9469ddefcfe5833eacf1a348883b73b7c5e6026ffd954912c0e0f",
+                            "firmware.map":  "44ed3bcf1b48edf69c86efdcd5c59e0d0611e5df6b6e9b9c5abe55d9f1b3b299",
+                            "link-info.xml":  "a02c5609740e1d812459aca7ce59eedddd52f55c18792bf24c765465a956ffce",
+                            "build-evidence.zip":  "f5e03a60c4dc487952113f6656e39414ceed6ff23251919aef9e25f3fcc2c0e2"
+                        }
+}

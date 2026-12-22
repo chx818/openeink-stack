@@ -1,0 +1,206 @@
+{
+  "comment": "MCP tool surface for Muse. Deliberately minimal and safe: semantic content only. No raw BLE writes, no firmware OTA, no shell/exec tools. Muse allowlists exactly these names after list-tools review.",
+  "tools": [
+    {
+      "description": "List registered e-ink displays with resolution, color type, battery, last seen, applied vs desired version and sync status. Read-only.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "gateway_id": {
+            "type": "string"
+          },
+          "site": {
+            "type": "string"
+          },
+          "brief": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_displays"
+    },
+    {
+      "description": "Get one display's applied state and current desired content. Read-only. Use to verify delivery after a write.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "display_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "display_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_display_state"
+    },
+    {
+      "description": "Set the semantic desired content for a display. The VPS renders and hashes it; the panel refreshes only if visible content changed. Returns version, hash and whether anything changed. Safe to retry with the same idempotency_key.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "display_id": {
+            "type": "string"
+          },
+          "expires_at": {
+            "description": "Unix timestamp after which this content must not be shown.",
+            "type": "number"
+          },
+          "fields": {
+            "description": "Template fields, e.g. date_line, weekday, weather_line, countdown_line, next_line, note_line. Short plain text only.",
+            "type": "object"
+          },
+          "idempotency_key": {
+            "type": "string"
+          },
+          "priority": {
+            "default": "normal",
+            "enum": [
+              "low",
+              "normal",
+              "urgent"
+            ],
+            "type": "string"
+          },
+          "template": {
+            "enum": [
+              "clock_calendar",
+              "notice",
+              "weather",
+              "blank"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "display_id",
+          "template",
+          "fields"
+        ],
+        "type": "object"
+      },
+      "name": "set_desired_content"
+    },
+    {
+      "description": "Gateway/display health: sync status per display and which displays are stale (no ACK for over an hour). Read-only.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "gateway_id": {
+            "type": "string"
+          },
+          "site": {
+            "type": "string"
+          },
+          "brief": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_gateway_status"
+    },
+    {
+      "name": "list_fields",
+      "description": "List writable remote text fields with effective character and pixel capacity, current value, capability token, and per-display subscriptions. Read-only.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      }
+    },
+    {
+      "name": "patch_fields",
+      "description": "Update one or more named text fields atomically. Values are checked against every subscribed display slot and return detailed pixel overflow errors.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "values"
+        ],
+        "properties": {
+          "values": {
+            "type": "object"
+          },
+          "capabilities": {
+            "type": "object"
+          },
+          "if_versions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "ttl_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 604800
+          }
+        }
+      }
+    },
+    {
+      "name": "list_field_screens",
+      "description": "GET /v1/fields/screens. List visible remote subscriptions by screen.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "gateway_id": {
+            "type": "string"
+          },
+          "site": {
+            "type": "string"
+          },
+          "brief": {
+            "type": "boolean"
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "get_screen_detail",
+      "description": "GET /v1/gateways/{gateway_id}/displays/{display_id}. Inspect one screen without loading an image.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "gateway_id": {
+            "type": "string"
+          },
+          "display_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "gateway_id",
+          "display_id"
+        ]
+      }
+    },
+    {
+      "name": "get_field_capacity",
+      "description": "GET /v1/fields/{field_id}/capacity for full-width and half-width limits. With value, POST {value} to the same URL for read-only pixel fit checks across all slots.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "field_id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "field_id": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 1024
+          }
+        }
+      }
+    }
+  ]
+}

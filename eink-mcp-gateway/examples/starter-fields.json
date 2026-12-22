@@ -1,0 +1,8 @@
+{
+  "eink_clock_plan": {"purpose":"经典五行时钟底部第 1 行 · 下一项安排","max_chars":12,"value":"暂无安排"},
+  "eink_clock_note": {"purpose":"经典五行时钟底部第 2 行 · 提醒","max_chars":12,"value":"暂无提醒"},
+  "eink_task_1": {"purpose":"今日清单第 1 项 · 大小屏共享","max_chars":10,"value":"待办一"},
+  "eink_task_2": {"purpose":"今日清单第 2 项 · 大小屏共享","max_chars":10,"value":"待办二"},
+  "eink_task_3": {"purpose":"今日清单第 3 项 · 大小屏共享","max_chars":10,"value":"待办三"},
+  "eink_task_4": {"purpose":"今日清单第 4 项 · 大屏","max_chars":17,"value":"待办四"}
+}

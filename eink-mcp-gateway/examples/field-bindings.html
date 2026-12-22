@@ -1,0 +1,81 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>墨水屏 · 字段绑定实验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#163936;background:#eff2ec;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}main{margin:auto;max-width:1170px;padding:38px 22px}h1{font-size:30px;margin:0}h2{font-size:17px;margin:0}small,p{color:#49645f}p{margin:5px 0 20px}header,.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}article,section{border:1px solid #d7dfd7;border-radius:16px;background:white;padding:18px}#grid,.inputs{display:grid;gap:14px}#grid{grid-template-columns:1fr 1fr;margin-top:20px}.inputs{grid-template-columns:repeat(4,1fr);margin:15px 0}label{display:block;min-width:0}label small{display:block;font-size:13px;margin-bottom:5px}input,select,button{font:inherit;color:inherit;border-radius:8px;border:1px solid #c7d2cc;padding:8px;background:white}select,button{cursor:pointer}select,input{min-width:0;width:100%}button{padding:8px 14px}button.primary{background:#155b50;color:white;border-color:#155b50}button:hover{filter:brightness(.94)}.paper{padding:12px 15px;border:5px solid #253b38;border-radius:10px;background:#fbfaf5;margin:14px 0;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:18px;color:#151914;min-height:98px}.paper b{font-size:25px;color:#ad392e;letter-spacing:.5px}.paper span{display:block;font-size:16px;overflow-wrap:anywhere}.muted{font-size:13px;color:#536a64}.line{display:grid;grid-template-columns:124px 1fr;align-items:center;margin-top:8px;gap:6px}.local{padding:6px;color:#4e7066}#msg{font-weight:600;color:#12604f;flex:1;min-width:200px}#msg.error{color:#ad392e}article.hit{outline:2px solid #1f8d76}pre{font-size:13px;white-space:pre-wrap;word-break:break-word}details{margin-top:14px}summary{cursor:pointer}code{font-weight:bold}label code{display:block} @media(max-width:810px){.inputs,#grid{grid-template-columns:1fr}main{padding:20px 12px}.paper{gap:10px;padding:10px}.paper b{font-size:20px}.line{grid-template-columns:106px 1fr}}
+</style>
+<main><header><h1>一条内容，发到哪些屏？</h1><button id="reset">恢复示例</button></header>
+<p>离线模拟 · 先改「下一项任务」并提交，再把家庭小屏的第一行改成 home_task。只演示文字分发，不连接设备。</p>
+<section><h2>模拟 Muse 批量更新</h2><div class="inputs" id="fields"></div>
+<div class="bar"><span id="msg" role="status"></span><button id="overflow">填入 11 个汉字</button><button class="primary" id="send">提交改动</button></div>
+<details><summary>查看待提交的字段值</summary><pre id="payload"></pre></details></section>
+<div id="grid"></div>
+<p style="margin-top:14px">容量按示例字库估算，ASCII 占半个汉字。正式下发还需逐屏检查字体和像素宽度。屏幕上的时间和本地数据均为示例。</p>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+let fields,screens;
+const options={study_next:'下一项任务',school_note:'学校备注',home_note:'家庭备注',home_task:'家庭独立任务'};
+const getWidth=v=>Array.from(v).reduce((w,c)=>w+(c.codePointAt(0)<128 ? 0.5 : 1),0);
+function reset(){
+ fields={study_next:'19:30 复习数学',school_note:'带上错题本',home_note:'睡前关窗',home_task:'晚饭后散步'};
+ screens=[
+ ['A','学校小屏','双行时钟','19:00',[['任务',12,'study_next'],['备注',12,'school_note']]],
+ ['B','家庭小屏','双行时钟','19:00',[['任务',10,'study_next'],['备注',12,'home_note']]],
+ ['C','学校大屏','月历','星期五',[['标题',18,'study_next'],['天气',0,null,'多云 · 18°C']]],
+ ['D','备用时钟','双行时钟','19:00',[['固定文字',0,null,'专注当下'],['本地温度',0,null,'23°C']]]];
+ $('#fields').replaceChildren();
+ for(const [id,name] of Object.entries(options)){
+ const l=document.createElement('label');l.innerHTML='<b>'+name+'</b><code>'+id+'</code><small></small><input id="'+id+'">';$('#fields').append(l);
+ $('#'+id).value=fields[id];$('#'+id).oninput=describe;
+ }
+ render();message('当前 A、B、C 共享下一项任务，D 仅本地。')
+}
+function message(s,err=false){$('#msg').textContent=s;$('#msg').className=err?'error':''}
+function targets(id){return screens.flatMap(([key,,,,rows])=>rows.filter(r=>r[2]===id).map(r=>[key,r[1]]))}
+function describe(){
+ const data={};
+ for(const id in fields){
+ const input=$('#'+id),refs=targets(id),n=getWidth(input.value);
+ input.disabled=!refs.length;
+ input.previousElementSibling.textContent=refs.length?'接收 '+[...new Set(refs.map(r=>r[0]))].join('、')+' · '+n+' / '+Math.min(...refs.map(r=>r[1]))+' 字':'未绑定';
+ if(refs.length&&fields[id]!==input.value)data[id]=input.value;
+ }
+ $('#payload').textContent=JSON.stringify({values:data},null,2);return data
+}
+function render(hit=[]){
+ $('#grid').replaceChildren();
+ for(const [key,name,tpl,clock,rows] of screens){
+ const el=document.createElement('article');if(hit.includes(key))el.className='hit';
+ el.innerHTML='<div class="bar"><h2>'+key+'　'+name+'</h2><small>'+tpl+' · '+(rows.some(r=>r[2])?'可更新':'仅本地')+'</small></div><div class="paper"><b>'+clock+'</b><div></div></div>';
+ for(const r of rows){
+ const span=document.createElement('span');span.textContent=r[2]?fields[r[2]]||'　':r[3];el.querySelector('.paper div').append(span);
+ const line=document.createElement('div');line.className='line';
+ const desc=document.createElement('span');desc.className='muted';desc.textContent=r[0]+(r[1]?' · '+r[1]+' 字':'');line.append(desc);
+ if(!r[1]){const s=document.createElement('span');s.className='local';s.textContent='本地提供';line.append(s)}
+ else{
+ const sel=document.createElement('select');sel.setAttribute('aria-label',name+r[0]);
+ for(const id in fields)sel.add(new Option(id+' · '+options[id],id));
+ sel.add(new Option('仅本地 · 保留当前文字',''));sel.value=r[2]||'';
+ sel.onchange=()=>{
+ const id=sel.value;
+ if(id&&getWidth(fields[id])>r[1]){sel.value=r[2]||'';message('新字段内容放不下，保留原绑定。',true);return}
+ if(!id&&r[2])r[3]=fields[r[2]];r[2]=id||null;render([key]);message(key+' 的'+r[0]+'已改为 '+(id||'仅本地'))
+ };line.append(sel)}
+ el.append(line)
+ }
+ $('#grid').append(el)
+ }
+ describe()
+}
+$('#send').onclick=()=>{
+ const data=describe(),hit=new Set();
+ for(const [id,v] of Object.entries(data))for(const [key,cap] of targets(id)){
+ if(getWidth(v)>cap){render();message('整批未更新。'+id+' 超过 '+key+' 的 '+cap+' 字上限。',true);return}
+ hit.add(key)
+ }
+ Object.assign(fields,data);render([...hit]);message(hit.size?'已更新 '+[...hit].sort().join('、')+'，每屏合并一次。':'没有变化，无需刷新。')
+};
+$('#overflow').onclick=()=>{$('#study_next').value='今天晚上复习数学和英语';describe();message('已填入示例。提交后检查哪块屏放不下。')};
+$('#reset').onclick=reset;reset();
+</script></html>

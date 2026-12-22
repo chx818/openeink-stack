@@ -1,0 +1,13 @@
+{
+  "board": "Zkong ZKC21V-N (OM6626B 2.13\" BWR)",
+  "layout": "250x122 BIG (CARD_SIZE=1728, flag=0x20)",
+  "service_uuid": "f000fff0-0451-4000-b000-000000000000",
+  "char_uuid": "f000fff1-0451-4000-b000-000000000000",
+  "text_bytes": 172232,
+  "data_bytes": 704,
+  "bss_bytes": 40800,
+  "ram_used_bytes": 41504,
+  "bin_bytes": 172940,
+  "sha256": "78bf12fce672a7305f5dbaae4e51bdcc3fe8223046c0b0f43cd68221063efa3c",
+  "crc16_ccitt_om": "0xDA7F"
+}

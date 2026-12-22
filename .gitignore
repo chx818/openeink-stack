@@ -1,0 +1,115 @@
+# ---------------------------------------------------------
+# E-ink monorepo .gitignore
+# Keep only public-facing source, docs, and clean generic
+# releases tracked. All private backups, secrets, third-party
+# SDKs/toolchains, caches, and internal drafts stay local.
+# ---------------------------------------------------------
+
+# OS / Editor junk
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.swp
+*~
+
+# Python / PlatformIO / build caches
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.pio/
+*.log
+packets.bin
+
+# Local scratch, history, legacy standalone & internal notes
+_local/
+tmp/
+dist/
+archives/
+M3-clock/
+docs/handoff/
+docs/legacy-root-readme-m3n-esp32.md
+docs/xl3n-gallery-test-results.zh-CN.md
+docs/exports/Muse-P4-update.zip
+cc2640/docs/OPEN-SOURCE-SPLIT.md
+cc2640/docs/STATUS.md
+cc2640/docs/HARDWARE-PREFERENCES.md
+cc2640/docs/CODE-INDEX.md
+cc2640/docs/FACTORY-BLE-ADDRESS-20261213.md
+cc2640/docs/M3-BRINGUP-20261213.md
+cc2640/docs/esp32s3-cjtag-bringup-20261212.md
+cc2640/docs/xl3n-ihopebleepd-20261212.md
+eink-mcp-gateway/PUBLISHING.md
+eink-mcp-gateway/drafts/
+eink-mcp-gateway/docs/requirements-and-roadmap-2026-12-19.zh-CN.md
+eink-mcp-gateway/deploy/use_local_credential.ps1
+eink-mcp-gateway/deploy/use_s3_web_credential.ps1
+
+# Secrets, local environment & personal configs
+.env
+.env.*
+!.env.example
+*.dpapi
+*.pem
+*.key
+*.sqlite3*
+*.local.*
+eink-mcp-gateway/deploy/Caddyfile.local
+eink-mcp-gateway/deploy/network.local.env
+eink-mcp-gateway/gateway/include/secrets.h
+eink-mcp-gateway/gateway/include/site_config.h
+eink-mcp-gateway/gateway/include/displays.h
+eink-mcp-gateway/gateway/include/home_site_config.h
+eink-mcp-gateway/gateway/include/home_displays.h
+eink-mcp-gateway/gateway/include/acceptance_displays.h
+
+# Personal device backups, factory Flash dumps & device identity JSONs
+**/backups/
+cc2640/artifacts/
+cc2640/device-*.json
+cc2640/factory-address-*.json
+cc2640/archive-*.json
+cc2640/migration-*.json
+cc2640/runtime-dependencies-*.json
+cc2640/probe-dependency-snapshot/
+om6626/om6626b-*.bin
+**/readback*.bin
+**/*factory*.bin
+**/*programmed-readback*.bin
+
+# Third-party SDKs, toolchains, external git repos & vendor datasheets
+cc2640/target-firmware/
+cc2640/firmware/toolchain/
+cc2640/firmware/build/
+cc2640/firmware/archives/
+cc2640/firmware/dist/
+tlsr8359/atc/
+tlsr8359/tc32/
+tlsr8359/bin/
+tlsr8359/mingw/
+tlsr8359/etc/
+tlsr8359/home/
+tlsr8359/usr/
+tlsr8359/tc32.tar.xz
+tlsr8359/dist/
+om6626/OM6626.SDK/
+om6626/dist/
+A060SE02资料/
+docs/references/
+
+# Large non-redistributable fonts (allow OFL pixel fonts)
+*.ttf
+*.ttc
+*.otf
+*.otc
+!font-lab/fusion-pixel-12px-monospaced-zh_hans.ttf
+!font-lab/ZhengGeDianHei-16.ttf
+!eink-mcp-gateway/fonts/pixel/fusion-pixel-12px-monospaced-zh_hans.ttf
+!eink-mcp-gateway/fonts/pixel/ZhengGeDianHei-16.ttf
+
+# Keep curated generic prebuilt releases tracked
+!releases/
+!releases/**
+
+# Legacy handoff raw screenshots / personal mockups inside gateway
+eink-mcp-gateway/examples/**/*.png

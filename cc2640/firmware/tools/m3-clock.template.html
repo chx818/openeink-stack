@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的小钟 · M3</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f1e9;color:#172f35;font:16px/1.55 system-ui,sans-serif}
+main{max-width:540px;padding:24px 18px;margin:auto}header,.actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:26px;letter-spacing:2px;margin:4px 0}small,p,output{font-size:14px;color:#465d61}
+canvas{display:block;width:100%;background:white;border:10px solid #20363b;border-radius:13px;image-rendering:pixelated;margin:16px auto}
+fieldset{border:none;padding:0;margin:18px 0}legend{font-weight:700;padding:0;margin-bottom:6px}
+input,button{font:inherit;padding:10px;border-radius:9px;border:1px solid #ced3ca;min-width:0}
+input{width:100%;display:block;margin:5px 0}button{cursor:pointer;background:#116058;color:white;font-weight:600;border:0}
+button:disabled{opacity:.55;cursor:wait}.actions button{flex:1}.minor{color:#174e47;background:#dce8e0}
+#top{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}output{display:block;min-height:45px;margin-top:12px}
+input:invalid{border-color:#ae3024}legend small{font-weight:400}button:disabled{cursor:default}
+section{background:white;padding:16px;border-radius:14px;margin:12px 0}select{font:inherit;padding:8px;border:1px solid #ced3ca;border-radius:8px;background:white;color:inherit}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:12px 0;font-size:14px}
+label select,#preset,#apply{display:block;width:100%;margin:6px 0}
+input[type=checkbox]{width:auto;display:inline;margin-right:6px;accent-color:#116058}
+[hidden]{display:none}summary{cursor:pointer}#support{margin:8px 0}#design input:invalid{outline:1px solid #ae3024}
+#view,#which{display:block;width:100%;margin:5px 0 10px}#art{padding:10px;background:#f2f6f1;border-radius:10px}#art .actions{margin:10px 0}
+#cropBox{margin:8px 0;padding:8px;background:white;border:1px solid #ced3ca;border-radius:10px}
+#cropCanvas{display:block;width:auto;max-width:100%;height:auto;max-height:260px;margin:6px auto;border:1px solid #ced3ca;border-radius:6px;background:white;image-rendering:auto;touch-action:none;cursor:crosshair}
+#cropBox .actions{margin:6px 0 0}
+</style>
+<main>
+<header><h1>我的小钟</h1><button class="minor" id="connect">连接蓝牙</button></header>
+<small id="device">连接蓝牙，选择 M3-CLK- 后六位与自己小钟相符的设备</small>
+<div style="background:#e0ebe2;padding:10px 14px;border-radius:12px;margin-top:12px">
+<header><strong id="volt">电池电压 —</strong><button class="minor" id="measure" disabled>读取状态</button></header>
+<small id="sensor">连接后读取供电电压与设备温度</small></div>
+<canvas width="212" height="104" aria-label="小钟预览"></canvas>
+<small id="hint" role="status"></small>
+<section id="design">
+<details open><summary style="font-weight:700">显示模式与校正</summary>
+<header style="margin-top:10px"><strong>预览尺寸</strong><select id="screen" aria-label="预览尺寸"><option>212 × 104</option><option>250 × 122</option></select></header>
+<label>显示内容<select id="view">
+<option value="0">时钟 · 短句与日程</option><option value="1">整月日历</option>
+<option value="3">日历 + 时间</option><option value="2">自由画布 · 图片与动态组件</option></select></label>
+<div id="art" hidden>
+<small>选择任意本地图片，或从白纸开始。添加动态组件后可在预览上拖动。红色优先，组件区会清空背景。</small>
+<input type="file" id="photo" accept="image/*">
+<div class="grid"><label>图片适配<select id="fit"><option>完整显示</option><option>居中裁切</option><option>自由裁切</option></select></label>
+<label>颜色<select id="palette"><option>黑白红</option><option>纯黑白</option><option>黑白抖动</option><option>黑白红抖动</option></select></label></div>
+<div id="cropBox" hidden>
+<header><small id="cropInfo">拖动选区或边框自由裁切</small><label style="font-size:13px"><input type="checkbox" id="lockRatio">锁定屏幕比例</label></header>
+<canvas id="cropCanvas" aria-label="图片裁切"></canvas>
+<div class="actions"><button type="button" class="minor" id="cropReset">重置全图</button><button type="button" class="minor" id="cropScreen">按屏比居中</button><button type="button" class="minor" id="cropRotate">旋转 90°</button></div>
+</div>
+<label>黑白阈值<input type="range" id="threshold" min="1" max="254" value="146"></label>
+<details><summary>在背景添加文字</summary>
+<input id="caption" placeholder="输入文字，点击预览选择位置" maxlength="40">
+<div class="grid"><label>字号<select id="fontSize"><option>16</option><option>12</option></select></label><label>颜色<select id="fontColor"><option>黑色</option><option>红色</option></select></label></div>
+<button class="minor" id="stamp">点击这里后在预览上放置</button>
+<button class="minor" id="undo">撤销一次</button>
+<small>文字合并到背景，动态组件会遮挡文字。请先设置好图片。</small></details>
+<div class="actions"><select id="kind" aria-label="组件类型"></select><button id="add">添加组件</button></div>
+<div id="edit" hidden>
+<select id="which" aria-label="当前组件"></select>
+<div class="grid"><label>水平位置<input id="ax" type="number" min="0"></label><label>垂直位置<input id="ay" type="number" min="0"></label>
+<label>倍率<input id="mag" type="number" min="1" max="8"></label>
+<label>颜色<select id="ink"><option>黑色</option><option>红色</option></select></label></div>
+<label id="targetBox">目标日期<input type="date" min="2000-01-01" max="2099-12-31" id="target"></label>
+<button class="minor" id="remove">删除当前组件</button></div>
+<div class="actions"><button class="minor" id="blank">新建白纸</button><button class="minor" id="demo">示例组合</button></div>
+<div class="actions"><select id="recipes" aria-label="网页内置画布"></select><button id="useRecipe">载入设计</button></div>
+<p>设备可存一张画布。上传会覆盖旧画布，传输中断需要重传。请先导出留底。</p>
+</div>
+<div id="clockSettings"><select id="preset" aria-label="布局"><option>经典 · 时间居左</option><option>留白 · 时间居右</option><option>细线 · 轻笔画</option><option disabled>自定义布局</option><option>原版 · 无温度</option><option>右侧细体 · 全黑 12 小时</option></select>
+</div><div class="actions"><button class="minor" id="load">导入 JSON</button><button class="minor" id="export">导出 JSON</button></div>
+<input type="file" id="file" accept=".json" hidden>
+<div id="clockOptions" class="grid">
+<label>小时颜色<select id="hour"><option>红色</option><option>黑色</option></select></label>
+<label>分隔线<select id="rule"><option>红色</option><option>黑色</option><option>隐藏</option></select></label>
+<label><input type="checkbox" id="dateOn">显示日期</label>
+<label><input type="checkbox" id="tempOn">显示温度</label>
+<label><input type="checkbox" id="twelve">12 小时制</label>
+<label><input type="checkbox" id="shortHour">省略小时前的 0</label>
+</div>
+<details><summary>走时与温度校正</summary>
+<label>走时模式<select id="mode"><option>设备默认</option><option>手动补偿</option></select></label>
+<div class="grid">
+<label>走时补偿 (ppm)<input id="rate" type="number" min="-1500" max="1500" value="0" required></label>
+<label>温度修正 (°C)<input id="offset" type="number" min="-15" max="15" value="0" required></label>
+</div>
+<small>走快时填负数。每天快 34 秒可试 −394 ppm。新版 CC 和泰凌默认自动补偿。首次校时后，隔 6 小时至 30 天再校时即可学习，建议隔一天。断电后需重新学习。温度修正仅用于显示。</small>
+</details>
+<p id="support"></p><button id="apply" disabled>保存模板与参数</button>
+<small style="display:block;margin-top:6px">保留原有五行和时间。时钟模板不含五行草稿和校正值。画布会导出背景及组件。自定义布局回读仅含本机尺寸，另一尺寸导出为经典布局。</small>
+<button class="minor" id="resetFace" style="margin-top:8px">恢复默认预览</button>
+<small id="feedback" role="status" style="display:block"></small>
+</details></section>
+<fieldset><legend>短句 <small>每行最多 5 个汉字</small></legend>
+<div id="top"><input aria-label="短句第一行" value="晴天"><input aria-label="短句第二行" value="18–23°C"><input aria-label="短句第三行" value="宜读书"></div>
+</fieldset>
+<fieldset><legend>日程 <small id="limit"></small></legend>
+<input aria-label="日程第一行" value="08:30  早读">
+<input aria-label="日程第二行" value="放学记得带水杯">
+</fieldset>
+<div class="actions"><button class="minor" id="sync" disabled>仅校时</button><button id="send" disabled>写入两区并校时</button></div>
+<output role="status">预览是草稿。写入会替换全部五行，留空清除对应行。仅校时会保留原内容。</output>
+<button class="minor" id="clean" disabled>全刷清残影</button>
+<p>使用本机时间。校时后可以断开，换电池后请重新校时。只操作自己的小钟，请勿填写隐私信息。</p>
+<details><summary>字体和许可</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">@LICENSE@</pre></details>
+</main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), canvas=$('canvas'),ctx=canvas.getContext('2d');
+const fields=[...document.querySelectorAll('fieldset input')],statusLine=$('output');
+const service='f000fff0-0451-4000-b000-000000000000',uuid=service.replace('fff0','fff1');
+const red='#b92924',dateBits=@DATES@;
+const layouts=[
+  {w:212,h:104,blocks:79,areas:[[0,3,144,16,64,15,0],[3,2,6,67,200,18,360]]},
+  {w:250,h:122,blocks:108,areas:[[0,3,164,20,80,17,0],[3,2,9,77,232,21,510]]}
+];
+let active=null,busy=false,temperature=null;
+const glyphs=new Map();
+for(const [size,encoded] of [[16,'@LARGE@'],[12,'@SMALL@']]){
+  const data=new DataView(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)).buffer);
+  const index=new Map();
+  for(let p=0;p<data.byteLength;p+=3+2*size)index.set(data.getUint16(p),p+2);
+  glyphs.set(size,{data,index});
+}
+function drawLine(card,offset,text,x,y,w,step){
+  const size=step<16?12:16,top=Math.floor((step-size)/2);
+  const {data,index}=glyphs.get(size);
+  let left=0;
+  for(const ch of text.normalize('NFC')){
+    const p=index.get(ch.codePointAt(0));
+    if(p===undefined)return '缺少「'+ch+'」的字形，请换字';
+    const advance=data.getUint8(p);
+    if(left+advance>w)return '超出宽度，请缩短文字';
+    for(let row=0;row<size;row++){
+      const bits=data.getUint16(p+1+row*2);
+      for(let k=0;k<advance;k++)if(bits&(0x8000>>k)){
+        const col=left+k;
+        card[offset+(row+top)*w/8+(col>>3)]|=128>>(col&7);
+        ctx.fillRect(x+col,y+row+top,1,1);
+      }
+    }
+    left+=advance;
+  }
+  return '';
+}
+const base=[
+ [7,19,144,16,6,67,6,62,200,2,6,2,211,1,0,28,67,95,58,10,16,4,24,40,4],
+ [9,22,164,20,9,77,9,73,232,2,8,2,244,2,0,33,78,111,67,11,20,5,28,47,5]
+];
+const keys={clock:2,note:2,schedule:2,line:4,date:2,temperatureRight:2,digits:4,colon:4,segment:3};
+function unpack(a){
+ let i=0;
+ return Object.fromEntries(Object.entries(keys).map(([key,n])=>[key,a.slice(i,(i+=n))]));
+}
+function flatten(obj,big){
+ const a=Object.entries(keys).flatMap(([k,n])=>{
+   const v=obj?.[k];
+   if(!Array.isArray(v)||v.length!==n||v.some(x=>!Number.isInteger(x)||x<0||x>255))throw Error('请检查模板字段 '+k);
+   return v;
+ });
+ const [x,y,u,v,s,t,l,m,w,h,d,e,f,g,A,B,C,D,c,j,r,z,W,H,b]=a;
+ const boxes=[[x,y,D+W,H],[u,v,big?80:64,big?51:45],[s,t,big?232:200,big?42:36],
+ [l,m,w,h],[d,e,big?182:160,big?18:14],[f-(big?50:45),g,big?50:45,big?18:15]];
+ if(!b||W<=2*b||H<3*b+2||!z||A+W>B||B+W>c||c+z>C||C+W>D||r<z||j+r+z>H||!w||!h||e+(big?18:15)>layouts[+big].h)
+   throw Error('模板数字或分隔线尺寸无效');
+ boxes.forEach(([x,y,w,h],i)=>{
+   if(x<0||x+w>layouts[+big].w||y+h>layouts[+big].h||boxes.slice(0,i).some(([a,b,c,d])=>x<a+c&&a<x+w&&y<b+d&&b<y+h))
+     throw Error(layouts[+big].w+' 像素模板存在越界或重叠');
+ });
+ return a;
+}
+let shapes=base.map(a=>a.slice()),supported=false,saved=null;
+const names=['','时间','小时','分钟','年份','月份','日期','星期','温度','月历','倒计日','当天进度'];
+const idx=()=>active?layouts.indexOf(active):$('#screen').selectedIndex;
+const view=()=>Number($('#view').value);
+const dayNo=d=>Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000)-10957;
+let advanced=false,stored=false,source=null,crop=null,parts=[],changed=false,selected=0,packedArt=null;
+function sizeOf([op,x,y,s,c,a,b],big){
+ if(op===9)return [7*a,6*b+(big?16:13)];
+ if(op===11)return [a,b];
+ return [s*(op===7?(big?16:14):(big?10:9)*([1,8,10].includes(op)?5:op===4?4:2)),s*(big?18:14)];
+}
+function checkArt(big){
+ if(parts.length>18)return '最多可放 18 个组件';
+ for(const [i,p] of parts.entries()){
+  const [op,x,y,s,c,a,b,k]=p,[w,h]=sizeOf(p,big);
+  if(p.length!==8||p.some(v=>!Number.isInteger(v)||v<0||v>255)||!names[op]||!s||s>8||c>1||k||
+   ([1,3,8,11].includes(op)&&c)||([9,11].includes(op)&&s!==1)||!w||!h||
+   (op===9&&(a<(big?20:18)||b<(big?16:13)))||x+w>canvas.width||y+h>canvas.height)
+   return '组件 '+(i+1)+' 超出屏幕或参数无效';
+  for(const q of parts.slice(0,i)){
+   const [u,v]=sizeOf(q,big);
+   if(x<q[1]+u&&q[1]<x+w&&y<q[2]+v&&q[2]<y+h)return '组件 '+(i+1)+' 与其他组件重叠，请拖动调整';
+  }
+ }
+ return '';
+}
+function paintFields(d,big,list){
+ const w=big?10:9,yr=d.getFullYear(),mo=d.getMonth()+1,dd=d.getDate(),hour=d.getHours(),mi=d.getMinutes();
+ function glyph(x,y,id,s=1){
+   dateBits[+big][id].forEach((bits,j)=>{
+     for(let i=0;i<(id<10?w:big?16:14);i++)if(bits&((big?32768:8192)>>i))ctx.fillRect(x+i*s,y+j*s,s,s);
+   });
+ }
+ function num(x,y,v,n,s=1){
+   for(let i=n-1;i>=0;i--){glyph(x+i*w*s,y,v%10,s);v=Math.floor(v/10)}
+ }
+ for(const [op,x,y,s,c,a,b] of list){
+   ctx.fillStyle=c?red:'black';
+   if(op===1){
+     num(x,y,hour,2,s);num(x+3*w*s,y,mi,2,s);
+     for(const t of [4,big?10:8])ctx.fillRect(x+(2*w+3)*s,y+t*s,2*s,2*s);
+   }else if(op<=6)num(x,y,[0,0,hour,mi,yr,mo,dd][op],op===4?4:2,s);
+   else if(op===7)glyph(x,y,d.getDay()?14+d.getDay():12,s);
+   else if(op===8){
+     const t=temperature+Number($('#offset').value);
+     if(temperature===null||!Number.isInteger(t)||t< -40||t>85)continue;
+     if(t<0)glyph(x,y,21,s);
+     num(x+w*s,y,Math.abs(t),2,s);glyph(x+3*w*s,y,22,s);glyph(x+4*w*s,y,23,s);
+   }else if(op===9){
+     for(let i=0;i<7;i++){
+       ctx.fillStyle=i>=5?red:'black';
+       glyph(x+i*a+Math.floor((a-(big?16:14))/2),y,i===6?12:15+i);
+     }
+     const first=(new Date(yr,mo-1,1).getDay()+6)%7;
+     for(let i=1;i<=new Date(yr,mo,0).getDate();i++){
+       const pos=first+i-1,X=x+pos%7*a,Y=y+(1+Math.floor(pos/7))*b,n=i>=10?2:1;
+       ctx.fillStyle=i===dd?red:'black';num(X+Math.floor((a-n*w)/2),Y,i,n);
+       if(i===dd)ctx.fillRect(X+1,Y+(big?15:12),a-2,1);
+     }
+   }else if(op===10)num(x,y,Math.max(0,a+b*256-dayNo(d)),5,s);
+   else if(op===11)ctx.fillRect(x,y,Math.floor((hour*60+mi)*a/1440),b);
+ }
+}
+function monthView(d,big,combo){
+ const rail=big?60:56,w=big?10:9;
+ ctx.fillStyle=red;ctx.fillRect(rail-3,2,1,canvas.height-4);
+ const list=[[9,rail,0,1,0,big?27:22,big?17:15]];
+ if(combo)list.push([2,8,1,2,1],[3,8,big?36:30,2,0],[4,8,big?76:63,1,0],[5,8,big?96:81,1,0]);
+ else list.push([4,8,5,1,0],[5,8,big?30:24,2,1],[6,6,big?94:80,1,0]);
+ paintFields(d,big,list);
+ ctx.fillStyle='black';
+ function unit(id,x,y){
+   dateBits[+big][id].forEach((bits,j)=>{for(let i=0;i<(big?16:14);i++)if(bits&((big?32768:8192)>>i))ctx.fillRect(x+i,y+j,1,1)});
+ }
+ unit(11,combo?8+2*w:big?20:19,combo?(big?96:81):(big?65:53));
+ if(!combo)unit(12,6+2*w,big?94:80);
+}
+const cropCanvas=$('#cropCanvas'),cropCtx=cropCanvas.getContext('2d');
+function defaultCrop(lock){
+ if(!source)return null;
+ const sw=source.width,sh=source.height;
+ if(!lock)return {x:0,y:0,w:sw,h:sh};
+ const r=canvas.width/canvas.height;
+ let w=sw,h=Math.max(1,Math.round(w/r));
+ if(h>sh){h=sh;w=Math.max(1,Math.round(h*r))}
+ return {x:Math.floor((sw-w)/2),y:Math.floor((sh-h)/2),w:Math.min(sw,w),h:Math.min(sh,h)};
+}
+function fitRatioToCrop(c,r){
+ const sw=source.width,sh=source.height,cx=c.x+c.w/2,cy=c.y+c.h/2;
+ let w=c.w,h=w/r;
+ if(h>c.h){h=c.h;w=h*r}
+ if(w>sw){w=sw;h=w/r}
+ if(h>sh){h=sh;w=h*r}
+ w=Math.max(1,Math.min(sw,w));h=Math.max(1,Math.min(sh,h));
+ const x=Math.max(0,Math.min(sw-w,cx-w/2)),y=Math.max(0,Math.min(sh-h,cy-h/2));
+ return {x:Math.round(x),y:Math.round(y),w:Math.max(1,Math.round(w)),h:Math.max(1,Math.round(h))};
+}
+function ensureCrop(){
+ if(!source){crop=null;return null}
+ if(!crop)crop=defaultCrop($('#lockRatio').checked);
+ else{
+  const sw=source.width,sh=source.height;
+  crop.w=Math.max(1,Math.min(sw,Math.round(crop.w)));
+  crop.h=Math.max(1,Math.min(sh,Math.round(crop.h)));
+  crop.x=Math.max(0,Math.min(sw-crop.w,Math.round(crop.x)));
+  crop.y=Math.max(0,Math.min(sh-crop.h,Math.round(crop.y)));
+  if($('#lockRatio').checked)crop=fitRatioToCrop(crop,canvas.width/canvas.height);
+ }
+ return crop;
+}
+function sourceRect(){
+ if(!source)return null;
+ if($('#fit').selectedIndex===2)return ensureCrop();
+ return {x:0,y:0,w:source.width,h:source.height};
+}
+function drawSource(g,W,H){
+ if(!source)return;
+ const r=sourceRect();
+ const scale=($('#fit').selectedIndex===1?Math.max:Math.min)(W/r.w,H/r.h);
+ const dw=r.w*scale,dh=r.h*scale;
+ g.drawImage(source,r.x,r.y,r.w,r.h,(W-dw)/2,(H-dh)/2,dw,dh);
+}
+function drawCropper(){
+ const show=view()===2&&$('#fit').selectedIndex===2&&!!source;
+ $('#cropBox').hidden=!show;
+ if(!show)return;
+ const sw=source.width,sh=source.height,c=ensureCrop();
+ const s=Math.min(480/sw,260/sh,2);
+ const cw=Math.max(120,Math.round(sw*s)),ch=Math.max(80,Math.round(sh*s));
+ if(cropCanvas.width!==cw||cropCanvas.height!==ch){cropCanvas.width=cw;cropCanvas.height=ch}
+ cropCtx.fillStyle='white';cropCtx.fillRect(0,0,cw,ch);
+ cropCtx.drawImage(source,0,0,cw,ch);
+ const sx=cw/sw,sy=ch/sh,rx=c.x*sx,ry=c.y*sy,rw=c.w*sx,rh=c.h*sy;
+ cropCtx.fillStyle='rgba(0,0,0,0.48)';
+ cropCtx.fillRect(0,0,cw,ry);
+ cropCtx.fillRect(0,ry+rh,cw,ch-ry-rh);
+ cropCtx.fillRect(0,ry,rx,rh);
+ cropCtx.fillRect(rx+rw,ry,cw-rx-rw,rh);
+ cropCtx.strokeStyle='rgba(255,255,255,0.4)';cropCtx.lineWidth=1;
+ for(const k of [1/3,2/3]){
+  cropCtx.beginPath();cropCtx.moveTo(rx+rw*k,ry);cropCtx.lineTo(rx+rw*k,ry+rh);
+  cropCtx.moveTo(rx,ry+rh*k);cropCtx.lineTo(rx+rw,ry+rh*k);cropCtx.stroke();
+ }
+ cropCtx.strokeStyle='white';cropCtx.lineWidth=2;cropCtx.strokeRect(rx,ry,rw,rh);
+ cropCtx.strokeStyle='#116058';cropCtx.lineWidth=1;cropCtx.strokeRect(rx,ry,rw,rh);
+ for(const [hx,hy] of [[rx,ry],[rx+rw/2,ry],[rx+rw,ry],[rx+rw,ry+rh/2],[rx+rw,ry+rh],[rx+rw/2,ry+rh],[rx,ry+rh],[rx,ry+rh/2]]){
+  cropCtx.fillStyle='white';cropCtx.fillRect(hx-5,hy-5,10,10);
+  cropCtx.strokeStyle='#116058';cropCtx.strokeRect(hx-5,hy-5,10,10);
+ }
+ $('#cropInfo').textContent='裁切 '+c.w+'×'+c.h+'（原图 '+sw+'×'+sh+'）';
+}
+function raster(big){
+ const W=canvas.width,H=canvas.height,stride=big?16:13,len=W*stride,base=big?8000:5520;
+ const out=new Uint8Array(base+144);
+ drawSource(ctx,W,H);
+ ctx.fillStyle='white';
+ const mask=parts.length?new Uint8Array(W*H):null;
+ for(const p of parts){
+  const [w,h]=sizeOf(p,big);
+  ctx.fillRect(p[1],p[2],w,h);
+  if(mask)for(let y=Math.max(0,p[2]);y<Math.min(H,p[2]+h);y++)
+   for(let x=Math.max(0,p[1]);x<Math.min(W,p[1]+w);x++)mask[y*W+x]=1;
+ }
+ const pixels=ctx.getImageData(0,0,W,H),v=pixels.data,palette=$('#palette').selectedIndex,cut=Number($('#threshold').value);
+ if(palette===3){
+  const n=W*H,yb=new Float32Array(n),rb=new Float32Array(n);
+  for(let i=0;i<n;i++){
+   const r=v[4*i],g=v[4*i+1],b=v[4*i+2],y=.299*r+.587*g+.114*b;
+   yb[i]=y<cut?128*y/cut:128+127*(y-cut)/(255-cut);
+   rb[i]=Math.min(255,Math.max(0,r-Math.max(g,b)-10)*(255/170));
+  }
+  const pal=[[255,0,255,255,255,0],[0,0,0,0,0,1],[84,255,185,41,36,2]];
+  for(let y=0;y<H;y++){
+   const serp=(y&1)===1,dx=serp?-1:1;
+   for(let x=serp?W-1:0;serp?x>=0:x<W;x+=dx){
+    const idx=y*W+x,pi=4*idx;
+    if(mask&&mask[idx]){v[pi]=v[pi+1]=v[pi+2]=255;continue}
+    const yc=Math.max(-64,Math.min(319,yb[idx])),rc=Math.max(0,Math.min(255,rb[idx]));
+    let best=pal[0],bestD=1e18;
+    for(const c of pal){
+     const d=(yc-c[0])**2+1.4*(rc-c[1])**2;
+     if(d<bestD){bestD=d;best=c}
+    }
+    v[pi]=best[2];v[pi+1]=best[3];v[pi+2]=best[4];
+    if(best[5])out[(best[5]===2?len:0)+x*stride+(y>>3)]|=128>>(y%8);
+    const ey=yc-best[0],er=rb[idx]<=0&&best[1]===0?0:rc-best[1];
+    for(const [nx,ny,wt] of [[x+dx,y,7/16],[x-dx,y+1,3/16],[x,y+1,5/16],[x+dx,y+1,1/16]]){
+     if(nx>=0&&nx<W&&ny<H){const ni=ny*W+nx;if(!mask||!mask[ni]){yb[ni]+=ey*wt;rb[ni]+=er*wt}}
+    }
+   }
+  }
+ }else{
+  const matrix=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+   const i=4*(y*W+x),r=v[i],g=v[i+1],b=v[i+2];
+   const color=!palette&&r>98&&r>g*1.5&&r>b*1.35;
+   const dark=.299*r+.587*g+.114*b<Math.min(255,cut+(palette===2?(matrix[(y%4)*4+x%4]-7.5)*13:0));
+   if(color||dark)out[(color?len:0)+x*stride+(y>>3)]|=128>>(y%8);
+   v[i]=color?185:dark?0:255;v[i+1]=color?41:dark?0:255;v[i+2]=color?36:dark?0:255;
+  }
+ }
+ ctx.putImageData(pixels,0,0);
+ out.set(parts.flat(),base);return out;
+}
+function editor(){
+ const el=$('#which');el.replaceChildren(...parts.map(([op],i)=>new Option((i+1)+' · '+names[op],i)));
+ el.selectedIndex=selected;$('#edit').hidden=!parts.length;
+ const p=parts[selected];if(!p)return;
+ $('#ax').value=p[1];$('#ay').value=p[2];$('#mag').value=p[3];$('#ink').selectedIndex=p[4];
+ $('#targetBox').hidden=p[0]!==10;
+ $('#target').value=new Date((10957+p[5]+p[6]*256)*86400000).toISOString().slice(0,10);
+}
+function refreshArt(){changed=true;editor();preview()}
+names.slice(1).forEach((n,i)=>$('#kind').add(new Option(n,i+1)));
+$('#which').onchange=e=>{selected=e.target.selectedIndex;editor();preview()};
+$('#add').onclick=()=>{
+ if(parts.length>=18)return;
+ const op=Number($('#kind').value),t=dayNo(new Date())+30;
+ parts.push([op,0,0,1,0,...(op===9?(idx()?[27,17]:[22,15]):op===10?[t&255,t>>8]:op===11?[canvas.width,4]:[0,0]),0]);
+ selected=parts.length-1;refreshArt();
+};
+$('#remove').onclick=()=>{parts.splice(selected,1);selected=0;refreshArt()};
+function clearArt(){stampMode(false);undoImage=undefined;undoCrop=null;undoFit=0;source=null;crop=null;parts=[];selected=0;$('#photo').value='';$('#fit').selectedIndex=0;changed=false;packedArt=null;editor()}
+$('#blank').onclick=()=>{clearArt();refreshArt()};
+$('#demo').onclick=()=>{
+ clearArt();
+ const b=idx();
+ parts=[[1,6,4,3,0,0,0,0],[4,6,b?70:58,2,1,0,0,0],[5,b?104:94,b?70:58,2,0,0,0,0],
+ [6,b?161:149,b?70:58,2,0,0,0,0],[7,b?215:189,b?78:64,1,1,0,0,0],
+ [8,b?181:155,16,1,0,0,0,0],[11,6,canvas.height-9,1,0,canvas.width-12,4,0]];
+ refreshArt();
+};
+// M3_DESIGNS — extend this list to ship a new layout in this HTML alone.
+// draw() paints the static background and returns up to 18 dynamic fields.
+const M3_DESIGNS=[
+ {name:'读书日历',draw(g,W,H){
+   const b=W===250,rail=b?92:76,step=b?22:19,mid=b?48:39;
+   g.fillStyle=red;g.fillRect(rail-5,3,1,H-6);
+   g.font='bold '+(b?16:14)+'px sans-serif';g.textAlign='center';
+   g.fillText('日积月累',mid-2,b?21:17);
+   g.fillStyle='black';g.fillRect(8,H-12,rail-21,1);
+   g.font='12px sans-serif';g.fillText('月',mid+10,b?81:70);
+   return [[1,Math.floor((rail-5-(b?50:45))/2),b?32:25,1,0,0,0,0],
+    [5,mid-17,b?67:59,1,1,0,0,0],[9,rail,0,1,0,step,b?17:15,0],
+    [11,8,H-10,1,0,rail-21,4,0]];
+ }},
+ {name:'今日进度',draw(g,W,H){
+   const b=W===250;
+   g.fillStyle=red;g.fillRect(0,0,W,3);
+   g.font='bold 16px sans-serif';g.textAlign='center';g.fillText('今天也要加油',W/2,24);
+   g.fillStyle='black';g.fillRect(12,H-17,W-24,1);
+   return [[1,Math.floor((W-(b?150:135))/2),28,3,0,0,0,0],[11,12,H-14,1,0,W-24,6,0]];
+ }}
+];
+M3_DESIGNS.forEach((r,i)=>$('#recipes').add(new Option(r.name,i)));
+$('#useRecipe').onclick=()=>{
+ const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;
+ const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);
+ const list=M3_DESIGNS[$('#recipes').selectedIndex].draw(g,c.width,c.height);
+ clearArt();source=c;parts=list;$('#palette').selectedIndex=0;$('#threshold').value=146;
+ refreshArt();
+};
+let drag=null,stamping=false,undoImage,undoCrop=null,undoFit=0,photoSeq=0,cropDrag=null;
+async function loadPhoto(file){
+ try{return await createImageBitmap(file)}
+ catch{
+  const url=URL.createObjectURL(file);
+  try{
+   const img=new Image();img.src=url;await img.decode();
+   let w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+   if((!w||!h)&&file.type==='image/svg+xml'){w=400;h=200}
+   if(!w||!h)throw Error('empty');
+   const c=document.createElement('canvas');c.width=w;c.height=h;
+   c.getContext('2d').drawImage(img,0,0,w,h);
+   return c;
+  }finally{URL.revokeObjectURL(url)}
+ }
+}
+$('#photo').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ const seq=++photoSeq;e.target.value='';
+ try{
+  const bitmap=await loadPhoto(file);
+  if(busy||seq!==photoSeq){bitmap.close?.();return}
+  undoImage=undefined;undoCrop=null;source=bitmap;
+  $('#fit').selectedIndex=2;crop=defaultCrop($('#lockRatio').checked);
+  $('#feedback').textContent='';refreshArt();
+ }catch{$('#feedback').textContent='无法解码图片，请尝试常见图片格式'}
+};
+for(const id of ['fit','palette','threshold'])$('#'+id).oninput=()=>{if(id==='fit'&&$('#fit').selectedIndex===2&&source)ensureCrop();changed=true};
+$('#lockRatio').onchange=()=>{if(source&&$('#lockRatio').checked){crop=fitRatioToCrop(ensureCrop(),canvas.width/canvas.height);changed=true;refreshArt()}};
+$('#cropReset').onclick=()=>{if(!source||busy)return;$('#lockRatio').checked=false;crop=defaultCrop(false);refreshArt()};
+$('#cropScreen').onclick=()=>{if(!source||busy)return;crop=defaultCrop(true);refreshArt()};
+$('#cropRotate').onclick=()=>{
+ if(!source||busy)return;
+ const maxSide=2048,s=Math.min(1,maxSide/Math.max(source.width,source.height));
+ const rw=Math.max(1,Math.round(source.height*s)),rh=Math.max(1,Math.round(source.width*s));
+ const c=document.createElement('canvas');c.width=rw;c.height=rh;
+ const g=c.getContext('2d');g.translate(rw/2,rh/2);g.rotate(Math.PI/2);
+ g.drawImage(source,-rh/2,-rw/2,rh,rw);
+ undoImage=source;undoCrop=crop?{...crop}:null;undoFit=$('#fit').selectedIndex;
+ source=c;crop=defaultCrop($('#lockRatio').checked);refreshArt();
+};
+function cropPoint(e){
+ const r=cropCanvas.getBoundingClientRect();
+ const dx=(e.clientX-r.left-cropCanvas.clientLeft)*cropCanvas.width/cropCanvas.clientWidth;
+ const dy=(e.clientY-r.top-cropCanvas.clientTop)*cropCanvas.height/cropCanvas.clientHeight;
+ return {dx,dy,x:Math.max(0,Math.min(source.width,dx*source.width/cropCanvas.width)),y:Math.max(0,Math.min(source.height,dy*source.height/cropCanvas.height))};
+}
+cropCanvas.onpointerdown=e=>{
+ if(view()!==2||busy||!source||$('#fit').selectedIndex!==2)return;
+ const c=ensureCrop(),p=cropPoint(e),sx=cropCanvas.width/source.width,sy=cropCanvas.height/source.height;
+ const handles=[['nw',0,0],['n',.5,0],['ne',1,0],['e',1,.5],['se',1,1],['s',.5,1],['sw',0,1],['w',0,.5]];
+ let mode='new';
+ for(const [name,fx,fy] of handles){
+  if(Math.hypot(p.dx-(c.x+c.w*fx)*sx,p.dy-(c.y+c.h*fy)*sy)<=14){mode=name;break}
+ }
+ if(mode==='new'&&p.x>=c.x&&p.x<=c.x+c.w&&p.y>=c.y&&p.y<=c.y+c.h)mode='move';
+ cropDrag={mode,start:p,orig:{...c},moved:false};
+ cropCanvas.setPointerCapture(e.pointerId);
+};
+cropCanvas.onpointermove=e=>{
+ if(!cropDrag||busy||!source)return;
+ const p=cropPoint(e),{mode,start,orig}=cropDrag,sw=source.width,sh=source.height;
+ const minBox=Math.min(sw,sh,Math.max(4,Math.round(Math.min(sw,sh)*0.03))),lock=$('#lockRatio').checked,r=canvas.width/canvas.height;
+ if(mode==='move'){
+  crop={x:Math.round(Math.max(0,Math.min(sw-orig.w,orig.x+p.x-start.x))),y:Math.round(Math.max(0,Math.min(sh-orig.h,orig.y+p.y-start.y))),w:orig.w,h:orig.h};
+  cropDrag.moved=true;refreshArt();return;
+ }
+ if(mode==='new'){
+  if(!cropDrag.moved&&Math.hypot(p.dx-start.dx,p.dy-start.dy)<4)return;
+  cropDrag.moved=true;
+  const dx=p.x-start.x,dy=p.y-start.y;
+  if(!lock){
+   const x0=Math.min(start.x,p.x),y0=Math.min(start.y,p.y);
+   const w=Math.min(sw-x0,Math.max(minBox,Math.abs(dx))),h=Math.min(sh-y0,Math.max(minBox,Math.abs(dy)));
+   crop={x:Math.round(x0),y:Math.round(y0),w:Math.max(1,Math.round(w)),h:Math.max(1,Math.round(h))};
+  }else{
+   const sxD=dx<0?-1:1,syD=dy<0?-1:1,maxW=sxD>0?sw-start.x:start.x,maxH=syD>0?sh-start.y:start.y;
+   let w=Math.min(Math.max(minBox,Math.abs(dx),Math.abs(dy)*r),maxW,maxH*r),h=w/r;
+   if(w<1||h<1)return;
+   crop={x:Math.round(sxD>0?start.x:start.x-w),y:Math.round(syD>0?start.y:start.y-h),w:Math.max(1,Math.round(w)),h:Math.max(1,Math.round(h))};
+  }
+  refreshArt();return;
+ }
+ let left=orig.x,right=orig.x+orig.w,top=orig.y,bottom=orig.y+orig.h;
+ if(!lock){
+  if(mode.includes('w'))left=Math.max(0,Math.min(right-minBox,p.x));
+  if(mode.includes('e'))right=Math.min(sw,Math.max(left+minBox,p.x));
+  if(mode.includes('n'))top=Math.max(0,Math.min(bottom-minBox,p.y));
+  if(mode.includes('s'))bottom=Math.min(sh,Math.max(top+minBox,p.y));
+  crop={x:Math.round(left),y:Math.round(top),w:Math.max(1,Math.round(right-left)),h:Math.max(1,Math.round(bottom-top))};
+ }else if(mode==='n'||mode==='s'){
+  const ay=mode==='n'?bottom:top,cx=(left+right)/2,syD=mode==='n'?-1:1;
+  const maxH=syD>0?sh-ay:ay,maxW=2*Math.min(cx,sw-cx);
+  const h=Math.min(Math.max(minBox/r,syD*(p.y-ay)),maxH,maxW/r),w=h*r;
+  crop={x:Math.round(cx-w/2),y:Math.round(syD>0?ay:ay-h),w:Math.max(1,Math.round(w)),h:Math.max(1,Math.round(h))};
+ }else if(mode==='w'||mode==='e'){
+  const ax=mode==='w'?right:left,cy=(top+bottom)/2,sxD=mode==='w'?-1:1;
+  const maxW=sxD>0?sw-ax:ax,maxH=2*Math.min(cy,sh-cy);
+  const w=Math.min(Math.max(minBox,sxD*(p.x-ax)),maxW,maxH*r),h=w/r;
+  crop={x:Math.round(sxD>0?ax:ax-w),y:Math.round(cy-h/2),w:Math.max(1,Math.round(w)),h:Math.max(1,Math.round(h))};
+ }else{
+  const ax=mode.includes('w')?right:left,ay=mode.includes('n')?bottom:top;
+  const sxD=mode.includes('w')?-1:1,syD=mode.includes('n')?-1:1;
+  const maxW=sxD>0?sw-ax:ax,maxH=syD>0?sh-ay:ay;
+  const w=Math.min(Math.max(minBox,sxD*(p.x-ax),syD*(p.y-ay)*r),maxW,maxH*r),h=w/r;
+  crop={x:Math.round(sxD>0?ax:ax-w),y:Math.round(syD>0?ay:ay-h),w:Math.max(1,Math.round(w)),h:Math.max(1,Math.round(h))};
+ }
+ cropDrag.moved=true;refreshArt();
+};
+cropCanvas.onlostpointercapture=()=>{cropDrag=null};
+for(const id of ['ax','ay','mag','ink','target'])$('#'+id).oninput=()=>{
+ const p=parts[selected];if(!p)return;
+ p[1]=Number($('#ax').value);p[2]=Number($('#ay').value);p[3]=Number($('#mag').value);p[4]=$('#ink').selectedIndex;
+ if(id==='target'){
+   const n=$('#target').valueAsNumber/86400000-10957;
+   p[5]=n&255;p[6]=n>=0&&n<36525?n>>8:-1;
+ }
+ changed=true;
+};
+function stampMode(on){
+ stamping=on;
+ $('#stamp').textContent=on?'等待放置 · 点此取消':'点击这里后在预览上放置';
+ canvas.style.cursor=on?'crosshair':'';
+}
+$('#stamp').onclick=()=>stampMode(!stamping&&!!$('#caption').value);
+$('#undo').onclick=()=>{
+ if(undoImage===undefined)return;
+ source=undoImage;crop=undoCrop;if(undoFit!==undefined)$('#fit').selectedIndex=undoFit;
+ undoImage=undefined;undoCrop=null;stampMode(false);refreshArt();
+};
+function placeText(x,y){
+ const size=Number($('#fontSize').value),{data,index}=glyphs.get(size);
+ const text=$('#caption').value.normalize('NFC'),codes=[...text].map(c=>index.get(c.codePointAt(0)));
+ if(codes.some(k=>k===undefined)){$('#hint').textContent='有不支持的字，请换字或换字号';return}
+ const width=codes.reduce((n,k)=>n+data.getUint8(k),0);
+ if(width>canvas.width){$('#hint').textContent='文字过长，请分行放置';return}
+ const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;
+ const g=c.getContext('2d');
+ g.fillStyle='white';g.fillRect(0,0,c.width,c.height);
+ drawSource(g,c.width,c.height);
+ g.fillStyle=$('#fontColor').selectedIndex?red:'black';
+ x=Math.max(0,Math.min(c.width-width,x));y=Math.max(0,Math.min(c.height-size,y));
+ for(const k of codes){
+   const advance=data.getUint8(k);
+   for(let j=0;j<size;j++)for(let i=0;i<advance;i++)
+     if(data.getUint16(k+1+2*j)&(32768>>i))g.fillRect(x+i,y+j,1,1);
+   x+=advance;
+ }
+ undoImage=source;undoCrop=crop?{...crop}:null;undoFit=$('#fit').selectedIndex;
+ source=c;crop={x:0,y:0,w:c.width,h:c.height};$('#fit').selectedIndex=0;stampMode(false);refreshArt();
+}
+
+function point(e){
+ const r=canvas.getBoundingClientRect();
+ return [Math.floor((e.clientX-r.left-canvas.clientLeft)*canvas.width/canvas.clientWidth),Math.floor((e.clientY-r.top-canvas.clientTop)*canvas.height/canvas.clientHeight)];
+}
+canvas.onpointerdown=e=>{
+ if(view()!==2||busy)return;
+ const [x,y]=point(e);if(stamping){placeText(x,y);return}
+ for(let i=parts.length-1;i>=0;i--){
+  const p=parts[i],[w,h]=sizeOf(p,idx());
+  if(x>=p[1]&&x<p[1]+w&&y>=p[2]&&y<p[2]+h){
+    selected=i;drag=[x-p[1],y-p[2]];canvas.setPointerCapture(e.pointerId);editor();preview();return;
+  }
+ }
+};
+canvas.onpointermove=e=>{
+ if(!drag||busy)return;
+ const [x,y]=point(e),p=parts[selected],[w,h]=sizeOf(p,idx());
+ p[1]=Math.max(0,Math.min(canvas.width-w,x-drag[0]));p[2]=Math.max(0,Math.min(canvas.height-h,y-drag[1]));refreshArt();
+};
+canvas.onlostpointercapture=()=>drag=null;
+async function sendCanvas(bytes){
+ await request(80,le(crc(bytes)));
+ for(let i=0;i<bytes.length/16;i++){
+   $('#feedback').textContent='画布传送中 '+(i+1)+' / '+bytes.length/16;
+   const r=await request(81,[i&255,i>>8,...bytes.slice(16*i,16*i+16)]);
+   if(r.getUint16(4,true)!==i+1)throw Error('画布分包序号异常');
+ }
+ await request(82);stored=true;
+}
+
+function flags(){
+ return $('#hour').selectedIndex+(!$('#dateOn').checked?2:0)+(!$('#tempOn').checked?4:0)+
+ ($('#twelve').checked?8:0)+($('#shortHour').checked?16:0)+[0,32,64][$('#rule').selectedIndex];
+}
+function options(f){
+ $('#hour').selectedIndex=f&1;$('#rule').selectedIndex=f&64?2:f&32?1:0;
+ $('#dateOn').checked=!(f&2);$('#tempOn').checked=!(f&4);
+ $('#twelve').checked=!!(f&8);$('#shortHour').checked=!!(f&16);
+}
+function packed(i){
+ const ppm=$('#mode').selectedIndex?Number($('#rate').value):-32768;
+ return Uint8Array.of(flags(),Number($('#offset').value),ppm&255,ppm>>8,...shapes[i],view(),0,0);
+}
+function makePreset(n){
+ return base.map((a,i)=>{
+   const p=a.slice();
+   if(n===1){p[0]=i?102:87;p[2]=i?6:4}
+   if(n===2){p[24]=i?3:2;p[9]=1}
+   return p;
+ });
+}
+function preset(n){
+ shapes=makePreset(n===5?1:n);
+ if(n===5){
+   shapes.forEach((a,i)=>a[24]=i?3:2);
+   options(57);
+ }else if(n===4)options(4);
+}
+$('#resetFace').onclick=()=>{
+ $('#view').value=0;clearArt();preset(0);options(0);$('#preset').selectedIndex=0;
+ $('#mode').selectedIndex=0;$('#rate').value=$('#offset').value=0;preview();
+};
+function template(){
+ if(view()===2){
+   if(!packedArt||checkArt(idx()))throw Error('请先完成画布编辑');
+   return {format:'M3-canvas-1',width:canvas.width,fields:parts,background:source?backgroundPng():null};
+ }
+ return {format:'M3-face-1',view:view(),flags:flags(),small:unpack(shapes[0]),large:unpack(shapes[1])};
+}
+function backgroundPng(){
+ const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;
+ const off=c.getContext('2d');
+ const old=ctx.getImageData(0,0,c.width,c.height);
+ ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);
+ const list=parts;parts=[];raster(idx());parts=list;
+ off.drawImage(canvas,0,0);ctx.putImageData(old,0,0);
+ return c.toDataURL();
+}
+async function importCanvas(obj){
+ if(obj.width!==canvas.width||!Array.isArray(obj.fields)||obj.fields.length>18||obj.fields.some(a=>!Array.isArray(a)))throw Error('画布尺寸或组件不匹配');
+ let img=null;
+ if(obj.background){
+   if(typeof obj.background!=='string'||!obj.background.startsWith('data:image/png;base64,'))throw Error('无效的背景图片');
+   img=new Image();img.src=obj.background;await img.decode();
+   if(img.width!==canvas.width||img.height!==canvas.height)throw Error('背景尺寸不符');
+ }
+ if(busy||obj.width!==canvas.width)return;
+ const old=parts;parts=obj.fields;
+ const err=checkArt(idx());parts=old;if(err)throw Error(err);
+ clearArt();source=img;parts=obj.fields;$('#view').value=2;
+ $('#threshold').value=146;$('#fit').selectedIndex=$('#palette').selectedIndex=0;refreshArt();
+}
+function importFace(obj){
+ if(obj?.format!=='M3-face-1'||!Number.isInteger(obj.flags)||obj.flags<0||obj.flags>95)throw Error('模板版本或显示选项无效');
+ shapes=[flatten(obj.small,false),flatten(obj.large,true)];
+ $('#view').value=[1,3].includes(obj.view)?obj.view:0;options(obj.flags);$('#preset').selectedIndex=3;preview();
+}
+$('#export').onclick=()=>{
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(template(),null,2)],{type:'application/json'}));
+ a.download='m3-face.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+$('#load').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;e.target.value='';
+ try{
+   if(f.size>262144)throw Error('模板超过 256 KB');
+   const obj=JSON.parse(await f.text());if(busy)return;
+   if(obj.format==='M3-canvas-1')await importCanvas(obj);else importFace(obj);$('#feedback').textContent=statusLine.textContent='模板已预览，尚未写入';
+ }catch(err){$('#feedback').textContent=statusLine.textContent='导入失败 · '+err.message}
+};
+options(0);
+$('#preset').onchange=e=>{
+ const n=e.target.selectedIndex;
+ if(n===0)options(0);
+ preset(n);preview();
+};
+$('#design').oninput=()=>preview();
+async function readStyle(){
+ const p=new Uint8Array(32);
+ let generation;
+ for(let i=0;i<4;i++){
+   const r=await request(77,[i]);
+   if(r.getUint8(16)!==i||(i&&generation!==r.getUint32(12,true)))throw Error('配置读取不一致，请重新连接');
+   generation=r.getUint32(12,true);
+   for(let j=0;j<8;j++)p[i*8+j]=r.getUint8(4+j);
+ }
+ return p;
+}
+async function restore(){
+ const p=await readStyle(),i=layouts.indexOf(active),r=new DataView(p.buffer);
+ if(p[0]>95||p[29]>3||p.slice(30).some(Boolean))throw Error('请更新配置页面');
+ shapes=base.map(a=>a.slice());
+ shapes[i]=flatten(unpack([...p.slice(4,29)]),!!i);
+ const ppm=r.getInt16(2,true);
+ options(p[0]);$('#mode').selectedIndex=+(ppm!==-32768);
+ $('#rate').value=ppm===-32768?0:ppm;$('#offset').value=r.getInt8(1);
+ const n=[0,1,2].find(k=>makePreset(k)[i].join()===shapes[i].join());
+ const thin=makePreset(1)[i];thin[24]=i?3:2;
+ const choice=p[0]===57&&thin.join()===shapes[i].join()?5:n===0&&p[0]===4?4:n;
+ if(choice!==undefined)preset(choice);
+ $('#preset').selectedIndex=choice??3;
+ saved=p;$('#view').value=p[29];
+}
+async function applyStyle(){
+ const p=packed(layouts.indexOf(active));
+ if(!supported||!saved||!validInputs()||(view()&&!advanced))throw Error('请检查参数和固件版本');
+ if(view()===2&&changed)await sendCanvas(packedArt.slice());
+ for(let i=0;i<2;i++)await request(78,[i,...p.slice(i*16,i*16+16)]);
+ await request(79,le(crc(p)));if(view()===2)changed=false;
+ statusLine.textContent='配置已接收，等待全刷…';
+ const r=await request(64);
+ saved=await readStyle();
+ if(saved.join()!==p.join())throw Error('模板回读不一致');
+ await measure();
+ return r.getUint8(3)&2?'已保存，刷新失败后将重试':r.getUint8(3)&1?'模板与参数已保存，原文字已保留':'已保存，校时后显示';
+}
+function validInputs(){return $('#offset').checkValidity()&&(!$('#mode').selectedIndex||$('#rate').checkValidity())}
+
+function preview(d=new Date()){
+  const layout=active??layouts[$('#screen').selectedIndex],big=layout===layouts[1];
+  const p=packed(+big),f=p[0],W=p[26],H=p[27],b=p[28],mid=(H-b)>>1;
+  const rects=[[b,0,W-2*b,b],[W-b,b,b,mid-b],[W-b,mid+b,b,H-mid-2*b],
+    [b,H-b,W-2*b,b],[0,mid+b,b,H-mid-2*b],[0,b,b,mid-b],[b,mid,W-2*b,b]];
+  const mode=view(),art=mode===2;
+  const dirty=saved&&(saved.join()!==p.join()||art&&changed);
+  $('#clockSettings').hidden=$('#clockOptions').hidden=!!mode;
+  $('#art').hidden=!art;
+  for(const el of document.querySelectorAll('fieldset,#send'))el.hidden=!!mode;
+  canvas.style.touchAction=art&&parts.length?'none':'auto';
+  $('#export').disabled=busy;
+  $('#apply').textContent=art&&changed?'上传画布并应用':'保存模板与参数';
+  $('#apply').disabled=busy||!supported||!dirty||!validInputs();
+  $('#rate').disabled=busy||!$('#mode').selectedIndex;
+  $('#support').textContent=!active?'请先连接再编辑。连接时会重置预览，请先导出草稿。':!supported?'当前固件仅支持原布局，升级后可保存模板。':
+    !validInputs()?'请填整数，走时 ±1500 ppm，温度 ±15 °C。':dirty?'预览有未保存的设置，保存会全刷一次。':'与小钟设置一致。';
+  canvas.width=layout.w;canvas.height=layout.h;
+  ctx.fillStyle='white';ctx.fillRect(0,0,layout.w,layout.h);
+  if(mode){
+    $('#send').disabled=true;
+    let error='';
+    if(art){
+      $('#undo').disabled=busy||undoImage===undefined;
+      const w=parts[selected];
+      $('#mag').disabled=busy||!w||[9,11].includes(w[0]);
+      $('#ink').disabled=busy||!w||[1,3,8,9,11].includes(w[0]);
+      error=checkArt(big);
+      if(changed||source||parts.length||packedArt&&stored){
+        if(!error)packedArt=raster(big);
+        else packedArt=null;
+        if(parts.every(a=>a.every(Number.isInteger)&&a[3]>=1&&a[3]<=8&&a[5]>=0&&a[6]>=0))paintFields(d,big,parts);
+      }else{
+        packedArt=null;
+        ctx.fillStyle='#385350';ctx.textAlign='center';ctx.font='12px sans-serif';
+        ctx.fillText(stored?'已存画布 · 本页未载入原图':'请选择图片或添加组件',canvas.width/2,canvas.height/2);
+        if(!stored)error='尚未创建画布';
+      }
+      $('#export').disabled=busy||!!error||!packedArt;
+      drawCropper();
+    }else{$('#cropBox').hidden=true;monthView(d,big,mode===3)}
+    $('#hint').textContent=error||(art?'画布按当前屏幕尺寸保存，温度在读取后预览。':mode===1?'周一开头，红色下划线标出今天，每日自动更新。':'左栏上方为小时，下方为分钟，右侧红色标出今天。');
+    $('#hint').style.color=error?'#ae3024':'';
+    if(active&&!advanced)$('#support').textContent='需升级到支持自由画布的固件。';
+    if(error||!advanced)$('#apply').disabled=true;
+    return null;
+  }
+  const h=f&8?(d.getHours()+11)%12+1:d.getHours(),m=d.getMinutes();
+  [Math.floor(h/10),h%10,Math.floor(m/10),m%10].forEach((v,i)=>{
+    if(!i&&!v&&(f&16))return;ctx.fillStyle=i<2&&!(f&1)?red:'black';
+    const mask=[63,6,91,79,102,109,125,7,127,111][v];
+    rects.forEach(([a,b,w,l],j)=>{
+      if(mask&(1<<j))ctx.fillRect(p[4]+p[18+i]+a,p[5]+b,w,l);
+    });
+  });
+  for(const y of [0,p[24]])ctx.fillRect(p[4]+p[22],p[5]+p[23]+y,p[25],p[25]);
+  ctx.fillStyle=f&32?'black':red;if(!(f&64))ctx.fillRect(...p.slice(10,14));
+  ctx.fillStyle='black';
+  let left=p[14];
+  if(!(f&2)) for(const ch of d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 星期'+'日一二三四五六'[d.getDay()]){
+    if(ch===' '){left+=big?6:4;continue}
+    const id='0123456789年月日星期一二三四五六'.indexOf(ch);
+    const width=id<10?(big?10:9):(big?16:14);
+    dateBits[+big][id].forEach((bits,y)=>{
+      for(let x=0;x<width;x++)if(bits&((big?32768:8192)>>x))ctx.fillRect(left+x,y+p[15],1,1);
+    });
+    left+=width;
+  }
+  const adjusted=temperature+Number($('#offset').value);
+  if(!(f&4)&&temperature!==null&&adjusted>=-40&&adjusted<=85&&Number.isInteger(adjusted)){
+    const label=adjusted+'°C',w=big?10:9;
+    let x=p[16]-label.length*w;
+    for(const ch of label){
+      const id='0123456789年月日星期一二三四五六-°C'.indexOf(ch);
+      dateBits[+big][id].forEach((bits,y)=>{
+        for(let k=0;k<w;k++)if(bits&((big?32768:8192)>>k))ctx.fillRect(x+k,y+p[17],1,1);
+      });
+      x+=w;
+    }
+  }
+  const card=new Uint8Array(layout.blocks*16),errors=[];
+  for(const [start,n,x,y,w,step,base] of layout.areas){
+    for(let i=0;i<n;i++){
+      const el=fields[start+i];
+      const error=drawLine(card,base+i*step*w/8,el.value,p[start?8:6],p[start?9:7]+i*step,w,step);
+      el.setCustomValidity(error);
+      if(error)errors.push(el.getAttribute('aria-label')+error);
+    }
+  }
+  $('#limit').textContent='每行最多 '+(big?14:12)+' 个汉字';
+  $('#hint').textContent=errors.join(' / ')||(active?'已适配小钟 · 预览使用本机时间':'连接后会自动调整预览，已输入的文字会保留');
+  $('#hint').style.color=errors.length?'#ae3024':'';
+  $('#send').disabled=busy||!active||!!errors.length||!!dirty;
+  if(dirty)$('#hint').textContent='请先保存模板与参数，再写入文字。';
+  if(active&&!supported&&p.join()!==Uint8Array.of(0,0,0,128,...base[+big],0,0,0).join()){
+    $('#send').disabled=true;$('#hint').textContent='当前固件只支持默认模板，请点恢复默认预览再写入文字。';
+  }
+  return errors.length?null:card;
+}
+function controls(){
+  for(const el of [...fields,...document.querySelectorAll('#design input,#design select,#design button')])el.disabled=busy;
+  $('#screen').disabled=busy||!!active;
+  $('#connect').disabled=busy;
+  $('#measure').disabled=$('#sync').disabled=$('#clean').disabled=busy||!active;
+  preview();
+}
+fields.forEach(el=>el.oninput=()=>preview());
+controls();setInterval(()=>preview(),10000);
+function localSeconds(){
+  const d=new Date();
+  const s=Math.floor((d.getTime()-d.getTimezoneOffset()*60000)/1000)-946684800;
+  if(s<0 || s>=3155760000) throw Error('请检查本机日期');
+  return s;
+}
+function crc(bytes){
+  let c=-1;
+  for(const b of bytes){c^=b;for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0)}
+  return (~c)>>>0;
+}
+const le=n=>[n&255,(n>>>8)&255,(n>>>16)&255,n>>>24];
+let device,characteristic,pending;
+function dropped(){
+  if(pending)pending.reject(Error('蓝牙已断开，请重新连接'));
+  characteristic=null;active=null;temperature=null;
+  supported=false;saved=null;advanced=stored=false;
+  $('#volt').textContent='电池电压 —';
+  $('#sensor').textContent='连接后读取供电电压与设备温度';
+  $('#device').textContent='未连接 · 请按名称末六位选择自己的小钟';
+  $('#connect').textContent='连接蓝牙';
+  controls();
+}
+async function request(op,payload=[],allowUnsupported=false){
+  if(!characteristic)throw Error('请先连接蓝牙');
+  let timer;
+  const response=new Promise((resolve,reject)=>{
+    pending={op,resolve,reject};
+    timer=setTimeout(()=>reject(Error('等待超时，请重新连接')),75000);
+  });
+  try{
+    const packet=Uint8Array.of(op,...payload);
+    const write=characteristic.properties.write ?
+      characteristic.writeValueWithResponse(packet):characteristic.writeValueWithoutResponse(packet);
+    const [,r]=await Promise.all([write,response]);
+    if(r.byteLength!==20 || r.getUint8(0)!==op || r.getUint8(2)!==1 ||
+       r.getUint8(17)!==77 || r.getUint8(18)!==51 || r.getUint8(19)!==67)
+      throw Error('未收到完整的小钟回复，请重新连接');
+    const code=r.getUint8(1);
+    if(code && !(allowUnsupported && code===2))throw Error('设备拒绝操作，错误码 '+code);
+    return r;
+  }finally{clearTimeout(timer);pending=null}
+}
+// Read-only negotiation. Never use an upload to discover the card size.
+async function detect(r){
+  const format=r.getUint8(3)>>4;
+  if(format===1||format===2)return layouts[format-1];
+  if(format!==0)throw Error('小钟的画面格式需要更新配置页');
+  // Released v1 firmware without a format field. CC2640 explicitly returns
+  // EK_UNSUPPORTED. Only the older 250x122 standalone build provides status.
+  const legacy=await request(0x46,[],true);
+  return layouts[legacy.getUint8(1)===2?0:1];
+}
+async function measure(){
+  const r=await request(0x4c,[],true);
+  temperature=null;
+  if(r.getUint8(1)===2 || r.getUint8(16)!==1){
+    $('#volt').textContent='电池电压 —';
+    $('#sensor').textContent='当前固件不支持读数，升级后可用';
+    return '仍可正常校时和写入内容';
+  }
+  supported=!!(r.getUint8(3)&8);advanced=!!(r.getUint8(3)&16);stored=!!(r.getUint8(3)&32);
+  const mv=r.getUint16(4,true),t=r.getInt8(6);
+  if(t>=-40 && t<=85)temperature=t;
+  $('#volt').textContent='电池电压 '+(mv>=1500 && mv<=4000?(mv/1000).toFixed(2)+' V':'暂不可用');
+  const label=active===layouts[0]?'芯片温度':'上次屏温';
+  let note=label+' '+(temperature===null?'暂无读数':temperature+' °C')+' · 仅供参考';
+  const autoRate=active===layouts[1]||!!(r.getUint8(3)&64);
+  $('#mode').options[0].textContent=autoRate?'自动学习（默认）':'设备默认';
+  if(autoRate||r.getInt16(14,true)){
+    const ppm=r.getInt16(14,true);
+    note+=' · 当前补偿 '+ppm+' ppm';
+  }
+  if(r.getUint8(12))note+=' · 温度超出局刷范围，已暂停局刷';
+  else if(r.getUint8(3)&2)note+=' · 连续失败 '+r.getUint8(7)+' 次，约 '+Math.ceil(r.getUint32(8,true)/60000)+' 分钟后重试';
+  $('#sensor').textContent=note;
+  return '已读取状态，未改动小钟内容';
+}
+async function connect(){
+  if(device?.gatt.connected){device.gatt.disconnect();dropped();return '已断开，时钟可独立运行'}
+  if(!navigator.bluetooth)throw Error('请用支持蓝牙的浏览器打开本地文件或 HTTPS 页面');
+  device=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'M3-CLK-'}],optionalServices:[service]});
+  device.addEventListener('gattserverdisconnected',e=>{if(e.target===device)dropped()},{once:true});
+  const server=await device.gatt.connect();
+  const svc=await server.getPrimaryService(service);
+  characteristic=await svc.getCharacteristic(uuid);
+  characteristic.addEventListener('characteristicvaluechanged',e=>{
+    if(e.target!==characteristic)return;
+    const r=e.target.value;
+    if(pending && r.byteLength && r.getUint8(0)===pending.op)pending.resolve(r);
+  });
+  await characteristic.startNotifications();
+  const r=await request(0x40);
+  const layout=await detect(r);
+  if(!characteristic || !device.gatt.connected)throw Error('连接中断，请重连');
+  active=layout;clearArt();$('#view').value=0;
+  $('#screen').selectedIndex=layouts.indexOf(active);
+  shapes=base.map(a=>a.slice());options(0);$('#preset').selectedIndex=0;
+  $('#mode').selectedIndex=0;$('#offset').value=$('#rate').value=0;
+  $('#device').textContent=device.name+' · 已连接';
+  $('#connect').textContent='断开';
+  await measure();
+  if(supported)await restore();
+  if(view()===2&&!stored)$('#view').value=0;
+  const t=r.getUint32(4,true);
+  return t===0xffffffff?'请先给小钟校时':'小钟时间 '+new Date((t+946684800)*1000).toISOString().slice(0,19).replace('T',' ');
+}
+async function update(op){
+  if(!active || !characteristic)throw Error('请先连接小钟');
+  if(op===0x44){
+    const card=preview();
+    if(!card)throw Error($('#hint').textContent);
+    const count=card.length/16;
+    await request(0x42,le(crc(card)));
+    for(let i=0;i<count;i++){
+      statusLine.textContent='正在传送 '+(i+1)+' / '+count;
+      const r=await request(0x43,[i,...card.slice(i*16,i*16+16)]);
+      if(r.getUint8(16)!==i+1)throw Error('分包序号不一致');
+    }
+  }
+  await request(op,op===0x45?[]:le(localSeconds()));
+  statusLine.textContent='已接收，等待屏幕刷新完成…';
+  const r=await request(0x40);
+  await measure();
+  if(r.getUint8(3)&2)return '刷新失败，已延后重试';
+  if(!(r.getUint8(3)&1))throw Error('尚未确认屏幕刷新');
+  return op===0x45?'全刷完成':op===0x41?'校时完成，原内容已保留':'内容已保存，校时完成';
+}
+for(const [id,fn] of [['apply',applyStyle],['connect',connect],['measure',measure],['sync',()=>update(0x41)],['send',()=>update(0x44)],['clean',()=>update(0x45)]]){
+  $('#'+id).onclick=async()=>{
+    if(busy)return;
+    busy=true;controls();
+    statusLine.textContent='正在处理…';
+    $('#feedback').textContent=id==='apply'?'正在保存，等待全刷…':'';
+    try{statusLine.textContent=await fn()}
+    catch(e){
+      statusLine.textContent=e.name==='NotFoundError'?'未选择小钟':e.message;
+      if(device?.gatt.connected)device.gatt.disconnect();
+      dropped();
+    }finally{busy=false;controls();if(id==='apply')$('#feedback').textContent=statusLine.textContent}
+  };
+}
+</script>
+</html>

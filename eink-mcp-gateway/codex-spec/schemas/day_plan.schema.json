@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "daily_note": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "body"],
+        "properties": {
+          "title": {"type": "string", "minLength": 1, "maxLength": 24},
+          "body": {"type": "string", "minLength": 1, "maxLength": 180}
+        }
+      }
+    },
+    "author": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "countdowns": {
+      "items": {
+        "properties": {
+          "label": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "target_date": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display": {
+            "description": "Shown verbatim when target_date is null (e.g. \"3\u6708\" while the exam date is unpublished). With a target_date the VPS renders exact days.",
+            "maxLength": 16,
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "maxItems": 4,
+      "type": "array"
+    },
+    "m3": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode_policy": {
+          "type": "string",
+          "maxLength": 120
+        }
+      }
+    },
+    "notes_for_rules": {
+      "maxLength": 500,
+      "type": "string"
+    },
+    "plan_date": {
+      "format": "date",
+      "type": "string"
+    },
+    "schedule": {
+      "items": {
+        "properties": {
+          "end": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "class",
+              "study",
+              "check",
+              "other"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "start": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "label"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "maxItems": 16,
+      "type": "array"
+    },
+    "weather_line": {
+      "maxLength": 120,
+      "type": "string"
+    },
+    "weather_condition": {
+      "maxLength": 16,
+      "type": "string"
+    },
+    "temp_range": {
+      "maxLength": 16,
+      "type": "string"
+    },
+    "xl3_bottom": {
+      "properties": {
+        "minimum_task": {
+          "maxLength": 120,
+          "type": "string"
+        },
+        "retest_list": {
+          "items": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "maxItems": 12,
+          "type": "array"
+        },
+        "week_progress": {
+          "properties": {
+            "done": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "total": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "streak": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object",
+          "additionalProperties": false
+        },
+        "milestones": {
+          "description": "Calendar dots on the XL3 month view (registration/exam dates).",
+          "items": {
+            "properties": {
+              "date": {
+                "format": "date",
+                "type": "string"
+              },
+              "label": {
+                "maxLength": 32,
+                "type": "string"
+              }
+            },
+            "required": [
+              "date"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "maxItems": 12,
+          "type": "array"
+        }
+      },
+      "type": "object",
+      "additionalProperties": false
+    },
+    "site": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+    }
+  },
+  "required": [
+    "plan_date",
+    "schedule"
+  ],
+  "title": "DayPlan",
+  "type": "object",
+  "additionalProperties": false
+}

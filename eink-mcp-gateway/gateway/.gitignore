@@ -1,0 +1,7 @@
+.pio/
+include/secrets.h
+include/site_config.h
+include/displays.h
+include/home_site_config.h
+include/home_displays.h
+include/acceptance_displays.h

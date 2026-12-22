@@ -1,0 +1,11 @@
+{
+  "part_id": "APP",
+  "flash_addr": "0x00004000",
+  "length": 172940,
+  "crc16_ccitt_om": "0xDA7F",
+  "crc16_int": 55935,
+  "sha256": "78bf12fce672a7305f5dbaae4e51bdcc3fe8223046c0b0f43cd68221063efa3c",
+  "initial_sp": "0x2000A200",
+  "reset_handler": "0x0040BCA9",
+  "reserved_word_0x3c": "0x0040CA35"
+}

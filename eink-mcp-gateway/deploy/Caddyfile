@@ -1,0 +1,14 @@
+{$EINK_SITE:eink.example.com} {
+    tls {
+        protocols tls1.2 tls1.3
+        key_type p256
+    }
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        -Server
+    }
+    reverse_proxy 127.0.0.1:8765 {
+        header_up X-Eink-Client-IP {remote_host}
+        header_down -Server
+    }
+}

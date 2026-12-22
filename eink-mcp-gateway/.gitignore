@@ -1,0 +1,26 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.env
+.env.*
+!.env.example
+*.dpapi
+*.pem
+*.key
+*.sqlite3*
+*.log
+deploy/Caddyfile.local
+deploy/network.local.env
+*.local.md
+*.local.json
+*.ttf
+*.ttc
+*.otf
+*.otc
+# Original handoff mockups contain personal example contents.
+/examples/**/*.png
+
+# Redistributable OFL pixel faces only.
+!/fonts/pixel/fusion-pixel-12px-monospaced-zh_hans.ttf
+!/fonts/pixel/ZhengGeDianHei-16.ttf

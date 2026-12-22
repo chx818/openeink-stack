@@ -1,0 +1,1068 @@
+openapi: 3.1.0
+info:
+  title: E-ink display VPS service
+  version: 1.0.0
+  description: >
+    Content + gateway API for Hanshow Stellar M3/XL3 e-ink tags.
+    Bearer scopes include Muse, gateway, read-only monitor and delegated client.
+    See SPEC.md for semantics; this file is the wire definition.
+servers:
+  - url: https://eink.example.com
+security:
+  - museToken: []
+  - gatewayToken: []
+paths:
+  /v1/fields:
+    get:
+      summary: List writable text fields, constraints and base versions
+      security: [{museToken: []}, {clientToken: []}]
+      responses:
+        '200':
+          description: Writable field catalog
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  fields:
+                    type: array
+                    items: {$ref: '#/components/schemas/RemoteTextField'}
+    patch:
+      summary: Atomically update base text or set temporary overlays
+      security: [{museToken: []}, {clientToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [values]
+              additionalProperties: false
+              not: {required: [ttl_seconds, if_versions]}
+              properties:
+                values:
+                  type: object
+                  minProperties: 1
+                  maxProperties: 128
+                  additionalProperties: {type: string}
+                capabilities:
+                  type: object
+                  description: Optional constraint digests keyed by submitted field IDs
+                  additionalProperties: {type: string}
+                if_versions:
+                  type: object
+                  description: Optional base versions keyed by submitted field IDs
+                  additionalProperties: {type: integer, minimum: 1}
+                ttl_seconds: {type: integer, minimum: 1, maximum: 604800}
+      responses:
+        '200':
+          description: Stored changes and affected screen count, independent of display receipts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, changed, queued, versions]
+                properties:
+                  ok: {type: boolean}
+                  changed: {type: array, items: {type: string}}
+                  queued: {type: integer, minimum: 0}
+                  versions: {type: object, additionalProperties: {type: integer}}
+                  expires_at: {type: integer}
+        '400': {description: Invalid request}
+        '403': {description: Unknown or read-only field}
+        '409': {description: Stale constraints (fields) or base revisions (versions)}
+        '422': {description: Field or slot limits exceeded. See errors for pixel overflows.}
+  /v1/fields/{field_id}/capacity:
+    parameters:
+      - {in: path, name: field_id, required: true, schema: {type: string}}
+    get:
+      security: [{museToken: []}, {clientToken: []}]
+      summary: Read shared and per-slot character limits without retrieving text
+      responses:
+        '200':
+          description: Only field definition limits apply when unsubscribed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FieldCapacity'}
+    post:
+      security: [{museToken: []}, {clientToken: []}]
+      summary: Measure candidate text without writing or enqueueing updates
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value]
+              additionalProperties: false
+              properties:
+                value: {type: string, maxLength: 1024}
+      responses:
+        '200':
+          description: Check fits and per-slot measurements
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/FieldCapacity'}
+                  - type: object
+                    required: [fits, errors, actual_chars]
+                    properties:
+                      fits: {type: boolean}
+                      errors: {type: array, items: {type: object}}
+                      actual_chars: {type: integer}
+  /v1/fields/{field_id}:
+    get:
+      summary: Read one authorized field and its current constraints
+      security: [{museToken: []}, {clientToken: []}]
+      parameters:
+        - {in: path, name: field_id, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Field detail
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, field]
+                properties:
+                  ok: {type: boolean}
+                  field: {$ref: '#/components/schemas/RemoteTextField'}
+        '403': {description: Field not granted}
+        '404': {description: Unknown field}
+  /v1/fields/{field_id}/overlay:
+    delete:
+      summary: Clear a temporary overlay and restore the latest base text
+      security: [{museToken: []}, {clientToken: []}]
+      parameters:
+        - {in: path, name: field_id, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Overlay clearing result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, cleared, queued]
+                properties:
+                  ok: {type: boolean}
+                  cleared: {type: boolean}
+                  queued: {type: integer, minimum: 0}
+        '403': {description: Unknown or read-only field}
+  /v1/fields/screens:
+    get:
+      parameters:
+        - {$ref: '#/components/parameters/GatewayFilter'}
+        - {$ref: '#/components/parameters/SiteFilter'}
+        - {$ref: '#/components/parameters/Brief'}
+      summary: List fields and slot limits by screen for planning
+      description: Read-only planning view. Writes still use PATCH /v1/fields by field ID.
+      security: [{museToken: []}, {clientToken: []}]
+      responses:
+        '200':
+          description: Screen field inventory
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, screens]
+                properties:
+                  ok: {type: boolean}
+                  screens:
+                    type: array
+                    items:
+                      type: object
+                      required: [gateway_id, display_id, site]
+                      properties:
+                        site: {type: string}
+                        gateway_id: {type: string}
+                        display_id: {type: string}
+                        width: {type: integer, enum: [212,250,400]}
+                        pending: {type: boolean}
+                        confirmed_at: {type: [integer, 'null']}
+                        fields: {type: array, items: {type: string}}
+                        slots: {type: array, items: {type: object}}
+  /v1/gateways/{gateway}/displays/{display}:
+    get:
+      summary: Inspect one registered or field-only display without fetching pixels
+      security: [{museToken: []}]
+      parameters:
+        - {in: path, name: gateway, required: true, schema: {type: string}}
+        - {in: path, name: display, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Display metadata and remote slots
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, display, subscribed, fields, slots, pending, confirmed_at]
+                properties:
+                  ok: {type: boolean}
+                  display: {$ref: '#/components/schemas/BriefScreen'}
+                  subscribed: {type: boolean}
+                  fields: {type: array, items: {type: string}}
+                  slots: {type: array, items: {type: object}}
+                  pending: {type: [boolean, 'null']}
+                  confirmed_at: {type: [integer, 'null']}
+        '404': {description: Unknown gateway and display pair}
+  /v1/fields/manage:
+    get:
+      security: [{museToken: []}]
+      summary: List all fields, groups and subscription states
+      responses:
+        '200': {description: 'Fields, targets and groups'}
+  /v1/gateways/{gateway}/displays/{display}/surface:
+    get:
+      security: [{museToken: []}, {clientToken: []}]
+      summary: Read the current remote field binding for one screen
+      parameters:
+        - {in: path, name: gateway, required: true, schema: {type: string}}
+        - {in: path, name: display, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Subscription and slots. A subscribed target includes pending and confirmed_at.}
+        '403': {description: Display assigned to another gateway}
+        '404': {description: Unknown display without a subscription}
+  /health:
+    get:
+      summary: Liveness (public, no data)
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: {type: boolean, const: true}
+  /v1/displays:
+    get:
+      parameters:
+        - {$ref: '#/components/parameters/GatewayFilter'}
+        - {$ref: '#/components/parameters/SiteFilter'}
+        - {$ref: '#/components/parameters/Brief'}
+      summary: List displays with sync state
+      security: [{museToken: []}]
+      responses:
+        '200':
+          description: Display list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: {type: boolean}
+                  displays:
+                    type: array
+                    items: {anyOf: [{$ref: '#/components/schemas/Display'}, {$ref: '#/components/schemas/BriefScreen'}]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/displays/set_desired_content:
+    post:
+      summary: Write semantic desired content for a display
+      security: [{museToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SetDesiredContent'}
+      responses:
+        '200':
+          description: Write result with refresh decision
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SetResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /v1/templates:
+    get:
+      summary: List built-in and custom templates
+      security: [{museToken: []}]
+      responses:
+        '200':
+          description: Template definitions, including slot schemas and canvas requirements
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      summary: Create a custom layout
+      security: [{museToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CustomTemplate'}
+      responses:
+        '200':
+          description: Template ID and version
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/templates/{template_id}/preview:
+    parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema: {type: string}
+    post:
+      summary: Render a preview without changing a display
+      security: [{museToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                display_id: {type: string}
+                canvas: {$ref: '#/components/schemas/TemplateCanvas'}
+                values: {type: object}
+      responses:
+        '200':
+          description: Rendered preview
+          content:
+            image/png: {}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/displays/{display_id}/template:
+    parameters:
+      - name: display_id
+        in: path
+        required: true
+        schema: {type: string}
+    put:
+      summary: Bind a display to a compatible template and recompute its desired frame
+      security: [{museToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [template_id]
+              additionalProperties: false
+              properties:
+                template_id: {type: string}
+      responses:
+        '200':
+          description: Refresh decision and bound template ID
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SetResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/displays/set_content:
+    post:
+      summary: Set slot values on the bound template or create an expiring overlay
+      security: [{museToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [display_id, values]
+              additionalProperties: false
+              properties:
+                display_id: {type: string}
+                values: {type: object, description: 'Slot values. Null clears a persistent override.'}
+                expires_at: {type: number, description: Overlay expiry as a Unix timestamp}
+                idempotency_key: {type: string, maxLength: 128}
+      responses:
+        '200':
+          description: Refresh decision
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SetResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /v1/displays/get_state:
+    post:
+      summary: Applied vs desired state for one display
+      security: [{museToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [display_id]
+              properties:
+                display_id: {type: string}
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DisplayState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/gateway/status:
+    get:
+      parameters:
+        - {$ref: '#/components/parameters/GatewayFilter'}
+        - {$ref: '#/components/parameters/SiteFilter'}
+        - {$ref: '#/components/parameters/Brief'}
+      summary: Sync summary and stale displays
+      security: [{museToken: []}]
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: {type: boolean}
+                  displays:
+                    type: array
+                    items: {anyOf: [{$ref: '#/components/schemas/Display'}, {$ref: '#/components/schemas/BriefScreen'}]}
+                  stale_displays:
+                    type: array
+                    items: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/dayplan:
+    post:
+      summary: Store today's plan and rebuild the M3 asset pack
+      security: [{museToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DayPlan'}
+      responses:
+        '200':
+          description: Stored
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: {type: boolean}
+                  plan_date: {type: string, format: date}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/dayplan/patch:
+    post:
+      summary: Merge same-day changes into the stored plan
+      security: [{museToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Patched
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: {type: boolean}
+                  plan_date: {type: string, format: date}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/weather:
+    post:
+      summary: Set the M3 weather for a site and local date
+      security: [{museToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [site, date, condition, temp_min_c, temp_max_c]
+              properties:
+                site: {type: string, pattern: '^[a-z0-9][a-z0-9-]{0,63}$'}
+                date: {type: string, format: date, description: Calendar date in the site time zone}
+                condition: {type: string, minLength: 1, maxLength: 8, example: 多云}
+                temp_min_c: {type: integer, minimum: -90, maximum: 65, example: 12}
+                temp_max_c: {type: integer, minimum: -90, maximum: 65, example: 19}
+                wind: {type: string, maxLength: 10, example: 微风}
+                warning: {type: string, maxLength: 40, description: Active XL3 warning. Omit or send empty text to clear.}
+      responses:
+        '200':
+          description: Weather stored. Identical writes return changed false.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, site, date, changed]
+                properties:
+                  ok: {type: boolean}
+                  site: {type: string}
+                  date: {type: string, format: date}
+                  changed: {type: boolean}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/gateway/poll:
+    post:
+      summary: Updates newer than the gateway's known versions
+      security: [{gatewayToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PollRequest'}
+      responses:
+        '200':
+          description: Pending updates
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PollResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/gateway/heartbeat:
+    post:
+      summary: Report online gateway health and read the current night-mode wake window
+      security: [{gatewayToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [uptime_s, heap_free, psram_free, wifi_rssi, reset_reason, night_mode, failed_polls]
+              properties:
+                uptime_s: {type: integer}
+                heap_free: {type: integer}
+                psram_free: {type: integer}
+                wifi_rssi: {type: integer}
+                reset_reason: {type: string}
+                night_mode: {type: string}
+                failed_polls: {type: integer}
+                displays: {type: object}
+      responses:
+        '200':
+          description: Heartbeat recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  server_time: {type: number}
+                  wake_until: {type: number, description: Unix seconds or zero when the override is inactive}
+  /v1/gateway/wake:
+    post:
+      summary: Temporarily allow an online gateway to refresh outside its night schedule
+      security: [{museToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [gateway_id]
+              properties:
+                gateway_id: {type: string, example: gw-office}
+                duration_s: {type: integer, minimum: 60, maximum: 3600, default: 600}
+      responses:
+        '200':
+          description: Wake window stored for the gateway's next heartbeat
+  /v1/monitor/status:
+    get:
+      summary: Read only the display and heartbeat status of the monitor token's gateway
+      security: [{monitorToken: []}]
+      responses:
+        '200':
+          description: Site, online status, last heartbeat and per-display state
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/gateway/displays:
+    post:
+      summary: Register a passive display on the authenticated gateway
+      security: [{gatewayToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [display_id, kind]
+              properties:
+                display_id: {type: string}
+                kind: {type: string, enum: [m3, xl3]}
+      responses:
+        '200':
+          description: Registered display and its clock configuration
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: Existing model conflict or gateway capacity reached
+  /v1/images/{display_id}/{version}:
+    get:
+      summary: BWR planes for a desired version (Range supported)
+      security: [{gatewayToken: []}]
+      parameters:
+        - name: display_id
+          in: path
+          required: true
+          schema: {type: string}
+        - name: version
+          in: path
+          required: true
+          schema: {type: integer}
+        - name: Range
+          in: header
+          required: false
+          schema: {type: string, example: 'bytes=0-4095'}
+      responses:
+        '200':
+          description: Full image (BW plane + red plane)
+          headers:
+            X-Image-Hash: {schema: {type: string}}
+            Accept-Ranges: {schema: {type: string}}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '206':
+          description: Byte range
+          headers:
+            Content-Range: {schema: {type: string}}
+            X-Image-Hash: {schema: {type: string}}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '416': {$ref: '#/components/responses/RangeNotSatisfiable'}
+  /v1/gateway/assetpack:
+    get:
+      summary: M3 text strips (base64 1bpp) plus schedule
+      security: [{gatewayToken: []}]
+      responses:
+        '200':
+          description: Asset pack
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssetPack'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/gateway/ack:
+    post:
+      summary: Report an applied version (drives partial counting)
+      security: [{gatewayToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AckRequest'}
+      responses:
+        '200':
+          description: ACK recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: {type: boolean}
+                  display_id: {type: string}
+                  applied_version: {type: integer}
+                  partial_count_since_full: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+components:
+  parameters:
+    GatewayFilter:
+      in: query
+      name: gateway_id
+      schema: {type: string, minLength: 1, maxLength: 128}
+    SiteFilter:
+      in: query
+      name: site
+      schema: {type: string, minLength: 1, maxLength: 128}
+    Brief:
+      in: query
+      name: brief
+      description: Return site, gateway_id and display_id only
+      schema: {type: boolean, default: false}
+  securitySchemes:
+    clientToken:
+      type: http
+      scheme: bearer
+      description: Named client with explicit field and preview permissions
+    monitorToken:
+      type: http
+      scheme: bearer
+    museToken:
+      type: http
+      scheme: bearer
+      description: Muse content-scope token (256-bit random, stored hashed server-side)
+    gatewayToken:
+      type: http
+      scheme: bearer
+      description: Gateway courier-scope token (poll/image/assetpack/ack only)
+  responses:
+    Unauthorized:
+      description: Missing or invalid token
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Forbidden:
+      description: Token scope does not allow this route
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    BadRequest:
+      description: Validation failed
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    NotFound:
+      description: Unknown display or stale version
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    TooLarge:
+      description: Body over 64 KB
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    RateLimited:
+      description: Too many failed auth attempts
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    RangeNotSatisfiable:
+      description: Range outside image bounds
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+  schemas:
+    BriefScreen:
+      type: object
+      required: [site, gateway_id, display_id]
+      properties:
+        site: {type: string}
+        gateway_id: {type: string}
+        display_id: {type: string}
+    FieldCapacity:
+      type: object
+      required: [field_id, subscribed, max_chars, effective_max_chars, han_capacity, slots]
+      properties:
+        field_id: {type: string}
+        subscribed: {type: boolean}
+        capability: {type: string}
+        version: {type: integer}
+        max_chars: {type: integer}
+        effective_max_chars: {type: integer}
+        han_capacity: {type: integer}
+        slots: {type: array, items: {type: object}}
+    RemoteTextField:
+      type: object
+      required: [field_id, purpose, value, version, capability, slots]
+      properties:
+        field_id: {type: string}
+        purpose: {type: string}
+        writable: {type: boolean}
+        value: {type: string}
+        version: {type: integer, minimum: 1}
+        capability: {type: string}
+        effective_max_chars: {type: integer}
+        max_chars: {type: integer}
+        group_id: {type: [string, 'null']}
+        han_capacity: {type: integer}
+        slots: {type: array, items: {type: object}}
+        overlay:
+          type: object
+          properties:
+            value: {type: string}
+            expires_at: {type: integer}
+    Error:
+      type: object
+      properties:
+        ok: {type: boolean, const: false}
+        error: {type: string}
+    TemplateCanvas:
+      type: object
+      required: [w, h, colors]
+      properties:
+        w: {type: integer, enum: [250, 400]}
+        h: {type: integer, enum: [122, 300]}
+        colors: {const: bwr}
+    CustomTemplate:
+      type: object
+      required: [id, name, canvas, layout]
+      properties:
+        id: {type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,63}$'}
+        name: {type: string, minLength: 1, maxLength: 80}
+        canvas: {$ref: '#/components/schemas/TemplateCanvas'}
+        slots:
+          type: array
+          maxItems: 64
+          items:
+            type: object
+            required: [name, type]
+            properties:
+              name: {type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,63}$'}
+              type: {enum: [text, number, bool, date, list, progress]}
+              max_len: {type: integer, minimum: 1, maximum: 512}
+              layer: {enum: [bw, red]}
+              source: {const: dayplan}
+              required: {type: boolean}
+              default: {}
+        layout:
+          type: object
+          required: [elements]
+          properties:
+            elements:
+              type: array
+              maxItems: 64
+              items:
+                type: object
+                required: [type]
+                properties:
+                  type: {enum: [text, line, rect, progress_bar, calendar_grid, timeline]}
+                  x: {type: integer, minimum: 0}
+                  y: {type: integer, minimum: 0}
+                  layer: {enum: [bw, red]}
+    Display:
+      type: object
+      properties:
+        display_id: {type: string}
+        gateway_id: {type: string, example: gw-office}
+        model: {type: string}
+        width: {type: integer}
+        height: {type: integer}
+        colors: {type: string, enum: [mono, bwr, bwy, bwry]}
+        battery_pct: {type: [integer, 'null']}
+        last_seen: {type: [number, 'null']}
+        applied_version: {type: integer}
+        desired_version: {type: integer}
+        in_sync: {type: boolean}
+        partial_count_since_full: {type: integer}
+        last_full_refresh_at: {type: [number, 'null']}
+    SetDesiredContent:
+      type: object
+      required: [display_id, template, fields]
+      additionalProperties: false
+      properties:
+        display_id: {type: string}
+        template:
+          type: string
+          enum: [clock_calendar, calendar_schedule, m3_clock, study_timer, notice, weather, blank]
+        fields:
+          type: object
+          additionalProperties:
+            type: [string, number, boolean]
+            maxLength: 120
+        priority: {type: string, enum: [low, normal, urgent], default: normal}
+        expires_at: {type: number}
+        idempotency_key: {type: string, maxLength: 128}
+        red_fields:
+          type: array
+          items: {type: string}
+    SetResult:
+      type: object
+      properties:
+        ok: {type: boolean}
+        version: {type: integer}
+        hash: {type: string}
+        changed: {type: boolean}
+        deduped: {type: boolean}
+        refresh_mode: {type: string, enum: [partial_bw, full]}
+        refresh_reason: {type: string}
+        template_id: {type: string}
+    DisplayState:
+      type: object
+      properties:
+        ok: {type: boolean}
+        in_sync: {type: boolean}
+        display: {type: object}
+        desired: {type: [object, 'null']}
+        binding:
+          type: object
+          properties:
+            template_id: {type: string}
+            values: {type: object}
+            overlay_expires_at: {type: [number, 'null']}
+    DayPlan:
+      type: object
+      required: [plan_date, schedule]
+      properties:
+        site: {type: string, example: office, default: office}
+        plan_date: {type: string, format: date}
+        daily_note:
+          type: array
+          maxItems: 3
+          items:
+            type: object
+            required: [title, body]
+            additionalProperties: false
+            properties:
+              title: {type: string, minLength: 1, maxLength: 24}
+              body: {type: string, minLength: 1, maxLength: 180}
+        countdowns:
+          type: array
+          items:
+            type: object
+            required: [label, target_date]
+            properties:
+              label: {type: string}
+              target_date: {type: [string, 'null'], format: date}
+              display: {type: string, maxLength: 16}
+              note: {type: string}
+        schedule:
+          type: array
+          items:
+            type: object
+            required: [start, end, label]
+            properties:
+              start: {type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$'}
+              end: {type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$'}
+              label: {type: string, maxLength: 32}
+              kind: {type: string, enum: [class, study, check, other]}
+              done: {type: boolean}
+        xl3_bottom:
+          type: object
+          properties:
+            minimum_task: {type: string, maxLength: 120}
+            retest_list:
+              type: array
+              items: {type: string}
+            week_progress:
+              type: object
+              properties:
+                done: {type: integer}
+                total: {type: integer}
+                streak: {type: integer, minimum: 0}
+            milestones:
+              type: array
+              maxItems: 12
+              items:
+                type: object
+                required: [date]
+                properties:
+                  date: {type: string, format: date}
+                  label: {type: string, maxLength: 32}
+        weather_line: {type: string, maxLength: 120}
+        weather_condition: {type: string, maxLength: 16}
+        temp_range: {type: string, maxLength: 16}
+    PollRequest:
+      type: object
+      required: [known_versions]
+      properties:
+        gateway_id:
+          type: string
+          description: Must match the gateway_id bound to the bearer token, else 403
+        known_versions:
+          type: object
+          additionalProperties: {type: integer}
+        selected_displays:
+          type: array
+          maxItems: 16
+          uniqueItems: true
+          items: {type: string}
+        asset_only_displays:
+          type: array
+          maxItems: 16
+          uniqueItems: true
+          description: Local clock displays receiving composed text via asset packs
+          items: {type: string}
+    PollResult:
+      type: object
+      properties:
+        ok: {type: boolean}
+        gateway_id: {type: string}
+        server_time: {type: number}
+        updates:
+          type: array
+          items:
+            type: object
+            properties:
+              display_id: {type: string}
+              version: {type: integer}
+              hash: {type: string}
+              bw_hash: {type: string}
+              red_hash: {type: string}
+              refresh_mode: {type: string, enum: [partial_bw, full]}
+              refresh_reason: {type: string}
+              image_url: {type: string}
+              width: {type: integer}
+              height: {type: integer}
+              colors: {type: string}
+              priority: {type: string}
+              led_blink: {type: integer, minimum: 0, maximum: 3}
+              target_at: {type: number, description: Earliest XL3 commit time in Unix seconds}
+    AssetPack:
+      type: object
+      properties:
+        ok: {type: boolean}
+        site: {type: string}
+        weather_date: {type: string, format: date}
+        m3_notices:
+          type: object
+          description: Optional lower-text notices keyed by local clock display ID
+          additionalProperties:
+            type: object
+            properties:
+              version: {type: integer}
+              hash: {type: string}
+              expires_at: {type: [number, 'null']}
+              rows:
+                type: array
+                maxItems: 2
+                items:
+                  type: object
+                  properties:
+                    w: {type: integer}
+                    h: {type: integer}
+                    data_b64: {type: string}
+        strips:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              w: {type: integer}
+              h: {type: integer}
+              data_b64: {type: string}
+        schedule:
+          type: array
+          items: {type: object}
+        schedules:
+          type: object
+          description: Schedules keyed by local calendar date, for offline rendering
+          additionalProperties:
+            type: array
+            items: {type: object}
+    AckRequest:
+      type: object
+      required: [display_id, applied_version]
+      properties:
+        display_id: {type: string}
+        applied_version: {type: integer}
+        applied_hash: {type: string}
+        gateway_id: {type: string}
+        render_id: {type: integer, minimum: 1, maximum: 9007199254740991}
+        local_frame: {type: boolean}
+        battery_pct: {type: [integer, 'null']}
+        battery_mv: {type: [integer, 'null']}
+        partial_count_since_full: {type: integer, minimum: 0, maximum: 65535}
+        transfer_path: {type: string, enum: [panel_ram, tag_flash]}
+        refresh_mode_used: {type: string, enum: [partial_bw, full, '']}
+        rssi: {type: integer}
+        timer_finished: {type: boolean}

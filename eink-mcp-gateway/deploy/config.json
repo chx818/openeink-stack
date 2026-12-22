@@ -1,0 +1,17 @@
+{
+  "timezone": "Asia/Hong_Kong",
+  "requests_per_minute": 1200,
+  "gateways": {"gw-office": {"site": "office"}},
+  "displays": {
+    "stellar-m3": {
+      "gateway_id": "gw-office", "model": "Hanshow Stellar M3 (CC2640R2F)",
+      "width": 250, "height": 122, "colors": "bwr", "local_clock": true,
+      "max_partials_before_full": 59
+    },
+    "stellar-xl3": {
+      "gateway_id": "gw-office", "model": "Hanshow Stellar XL3 (CC2640R2F)",
+      "width": 400, "height": 300, "colors": "bwr", "automatic_calendar": true,
+      "max_partials_before_full": 20
+    }
+  }
+}

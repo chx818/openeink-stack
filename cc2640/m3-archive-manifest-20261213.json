@@ -1,0 +1,64 @@
+{
+  "files": [
+    {
+      "path": "target-firmware/m3-bringup/identity-and-backup.json",
+      "sha256": "755cdc9542ba5fc87dac49102ff512b00ad4f61d47c0fb6e82211887c60ed5d8"
+    },
+    {
+      "path": "target-firmware/m3-bringup/ihopebleepd-2in13-factory-address.bin",
+      "sha256": "0f71d15f4c654fecee198051cac7c4c146ae0723b5f00c90febdc9d5ec1a758d"
+    },
+    {
+      "path": "target-firmware/m3-bringup/original-partial-NOT-FULL-BACKUP.json",
+      "sha256": "e7d74ff6e7938ab412e5a97aa3998201af99d90143566c691fb3ad9bc97ef323"
+    },
+    {
+      "path": "target-firmware/m3-bringup/partial-before-flash.bin",
+      "sha256": "82990188edde47ce9095939e308124c050e99613618329d372160d8b794194c9"
+    },
+    {
+      "path": "target-firmware/m3-bringup/programmed-readback-128k.bin",
+      "sha256": "0f71d15f4c654fecee198051cac7c4c146ae0723b5f00c90febdc9d5ec1a758d"
+    },
+    {
+      "path": "target-firmware/m3-bringup/verification.json",
+      "sha256": "df1ef56d51c336ee1da9b043d48d9c9db10eabe0a2b1a80abe6d2387d9726b7c"
+    },
+    {
+      "path": "target-firmware/prebuilt_2IN13/ble5_simple_peripheral_cc2640r2lp_app_FlashROM_StackLibrary.bin",
+      "sha256": "47ae4be3dfcbf9459b11f156edf90fbb25f9e6a3196edfd0ca77a1d8adfa662b"
+    },
+    {
+      "path": "target-firmware/prebuilt_2IN13/ble5_simple_peripheral_cc2640r2lp_app_FlashROM_StackLibrary.hex",
+      "sha256": "8bcc1ea97bc67d04c167e026eb2599e0317fd3c3c0c3894b6a54f19da40e07dc"
+    },
+    {
+      "path": "target-firmware/prebuilt_2IN13/prebuilt_2IN13.zip",
+      "sha256": "1f1f0d566b594835e84a0abbb124064e46e795832d6ba2a2cc91f86194cdb22d"
+    },
+    {
+      "path": "m3_image.py",
+      "sha256": "1da4657b57ee06417b659dd2a0d5a205df4c918e2770e6000c9fd940d5cd9346"
+    },
+    {
+      "path": "cjtag_flash.py",
+      "sha256": "974ebf372d8af2d3dee53e27e7ebc676f89b175e214f20644e0248a1f343deba"
+    },
+    {
+      "path": "xl3n_ble_test.py",
+      "sha256": "5f9a52c5fdb5a37744f6d8a6cae8c3bc2fa9d7ab491624e05c3a0b2e8dd7ba84"
+    },
+    {
+      "path": "device-m3.json",
+      "sha256": "eb8f34757ddf984b7b6df53416fec1ea70b39840830fd5c5de4ffb6f49c78b5f"
+    },
+    {
+      "path": "docs/M3-BRINGUP-20261213.md",
+      "sha256": "571b4c264451e7780784118072967d332b16673cbf26282517d54d0a4aec5427"
+    },
+    {
+      "path": "target-firmware/phone-tests/ble-2in13-test-result.json",
+      "sha256": "4d3ab194fea4552aee64187853ca78352d56596371c948a84a4b221c2afb4631"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+[Unit]
+Description=E-ink deterministic rules and weather
+After=network-online.target eink-gateway.service
+Wants=network-online.target
+
+[Service]
+User=eink-gateway
+Group=eink-gateway
+WorkingDirectory=/opt/eink-gateway/vps
+Environment=EINK_CONFIG=/etc/eink-gateway/config.json
+Environment=EINK_DB=/var/lib/eink-gateway/state.sqlite3
+Environment=EINK_AUDIT_LOG=/var/log/eink-gateway/rules-audit.log
+ExecStart=/usr/bin/python3 -B worker.py
+Restart=on-failure
+UMask=0027
+StateDirectory=eink-gateway
+LogsDirectory=eink-gateway
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target
