@@ -44,7 +44,8 @@
 - **无冲突动态 MAC 与数据保护**：彻底杜绝共享硬编码 MAC 冲突，所有新固件均**动态读取芯片出厂地址或从 Flash UID 派生**；刷写与运行时严格保护 `CCFG`、`CPFT`、`NVDS`、MAC 页与板级配置，避免误擦变砖。
 
 > **新手快速部署**：**[QUICKSTART.zh-CN.md](QUICKSTART.zh-CN.md)**  
-> **快速简易刷机（一块 ESP32-S3 通刷全系）**：**[FLASHING.zh-CN.md](FLASHING.zh-CN.md)**（推荐搭配 **[ESP32-S3-CherryDAP-cJTAG-SWire](https://github.com/chx818/ESP32-S3-CherryDAP-cJTAG-SWire)**）  
+> **快速简易刷机**：**[FLASHING.zh-CN.md](FLASHING.zh-CN.md)**（推荐搭配 **[ESP32-S3-CherryDAP-cJTAG-SWire](https://github.com/chx818/ESP32-S3-CherryDAP-cJTAG-SWire)**）  
+> **接线与避坑指南（必看，含智控 OM6626 血泪坑）**：**[WIRING.zh-CN.md](WIRING.zh-CN.md)**  
 > **现成通用固件**：**[releases/](releases/README.md)**（含 SHA-256 校验与统一配置网页）
 
 ---
@@ -165,6 +166,7 @@
 ├── README.md                  # 项目总览（中英双语）
 ├── QUICKSTART.zh-CN.md        # 新手快速入门与部署指南（含 VPS 部署）
 ├── FLASHING.zh-CN.md          # 快速简易刷机指南（CherryDAP 一板通刷）
+├── WIRING.zh-CN.md            # 硬件接线与避坑指南（智控 OM6626 / CC2640 / TLSR8359）
 ├── LICENSE                    # 根目录主许可（GPL-3.0-or-later）
 ├── LICENSES/                  # 完整许可证文本（GPL-3.0 / AGPL-3.0）
 ├── releases/                  # 通用预编译固件 + m3-clock.html（含 SHA-256）
@@ -212,7 +214,7 @@
 - **Remote Invocation, Rendering & Control**: Standardized REST API, OpenAPI spec, and MCP tool definitions allow scripts, automation platforms, or AI agents (e.g., Muse) to remotely push schedules, update fields, query device state, and render frames — while tags keep running autonomously offline.
 - **Zero MAC Collisions & Safe Flash Handling**: All new firmware dynamically reads factory MACs or derives stable addresses from Flash UID, while preserving calibration and user data sectors.
 
-For step-by-step setup, see **[QUICKSTART.zh-CN.md](QUICKSTART.zh-CN.md)** (Chinese). For a beginner-friendly flashing guide using a single ESP32-S3 as a universal **cJTAG + SWire + SWD** probe, see **[FLASHING.zh-CN.md](FLASHING.zh-CN.md)** and our companion repo **[ESP32-S3-CherryDAP-cJTAG-SWire](https://github.com/chx818/ESP32-S3-CherryDAP-cJTAG-SWire)**. For ready-to-flash generic binaries and the single-file Web Bluetooth configurator, see **[releases/README.md](releases/README.md)**.
+For step-by-step setup, see **[QUICKSTART.zh-CN.md](QUICKSTART.zh-CN.md)** (Chinese). For a beginner-friendly flashing guide and hardware wiring/pitfall notes (especially for **Zkong OM6626B** SWD/BOOT/parasitic-power quirks), see **[FLASHING.zh-CN.md](FLASHING.zh-CN.md)** and **[WIRING.zh-CN.md](WIRING.zh-CN.md)** using our companion probe **[ESP32-S3-CherryDAP-cJTAG-SWire](https://github.com/chx818/ESP32-S3-CherryDAP-cJTAG-SWire)**. For ready-to-flash generic binaries and the single-file Web Bluetooth configurator, see **[releases/README.md](releases/README.md)**.
 
 ![Hardware Showcase](docs/images/hardware-showcase.jpg)
 

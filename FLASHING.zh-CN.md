@@ -42,6 +42,8 @@ pip install -r tools/requirements.txt
 
 ## 第 1 步：按芯片接线（一眼对照表）
 
+> **接线前强烈建议先看 [WIRING.zh-CN.md](WIRING.zh-CN.md)** —— 尤其是智控 `OM6626B` 的 `GPIO4(BOOT)` 时序、**SWD 寄生供电假断电**、晶振频偏等真实大坑，能省很多时间。
+
 | 目标价签芯片 | 协议 | ESP32-S3 引脚 | 价签焊盘 / 引脚 | 额外说明 |
 | :--- | :--- | :--- | :--- | :--- |
 | **TI `CC2640R2F`**<br>汉朔 M3 / XL3N | cJTAG | `GPIO16` / `GPIO17` / `GPIO6` / `GND` / `3V3` | `TMSC(TMS)` / `TCKC(TCK)` / `nRESET` / `GND` / `VCC` | 务必确认 `nRESET` 与屏幕排线的 `RST` 不是同一根线 |
