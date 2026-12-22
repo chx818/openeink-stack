@@ -4,6 +4,8 @@
 
 ---
 
+> **硬件接线与一板通刷教程**：没有 XDS110 / 泰凌 BDT / J-Link？推荐直接看 **[FLASHING.zh-CN.md](FLASHING.zh-CN.md)**，用一块普通 ESP32-S3 刷入 **[ESP32-S3-CherryDAP-cJTAG-SWire](https://github.com/chx818/ESP32-S3-CherryDAP-cJTAG-SWire)** 即可通刷全部三种芯片（cJTAG / SWire / SWD）。
+
 ## 开始前必读：备份与安全
 
 1. **先备份，再刷写**：每块价签的 Flash 里都有出厂校准参数、面板配置或蓝牙 MAC 地址。任何情况下都不要盲目执行整片擦除，也不要把 A 设备的整片备份刷到 B 设备。
