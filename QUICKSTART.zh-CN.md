@@ -99,13 +99,107 @@ python cc2640/cjtag_flash.py --resume-sectors --panel 4in2 --clock 1000000 `
 
 ## 路线 3：VPS 集中管理与远程 API（MCP）
 
-适合需要外网管理多网关、远程写入日程/通知、或让 AI 客户端（如 Muse）调用 REST API 的用户。
+适合需要外网管理多网关、远程写入日程/通知、或让 AI 客户端（如 Muse）调用 REST API 的用户。服务端基于 **Flask + Gunicorn + SQLite + Caddy（自动 HTTPS）**，监听 `127.0.0.1:8765`，由 Caddy 终止 TLS。
 
-1. 准备一台 Linux VPS，安装 Python 依赖与 Caddy，按 [`eink-mcp-gateway/deploy/ACCEPTANCE.md`](eink-mcp-gateway/deploy/ACCEPTANCE.md) 配置域名、systemd（`eink-gateway.service`、`eink-rules.service`）和反代。
-2. 使用 `eink-mcp-gateway/deploy/token_admin.py` 生成管理凭据与网关 Token。
-3. 在网关侧填入 VPS 地址与 Token（通过 USB 配网写入 NVS）。
-4. 使用 `eink-mcp-gateway/examples/day_plan_2026-12-14.json` 验证 HTTPS 轮询、刷新与 ACK。
-5. 完整接口文档见 [`eink-mcp-gateway/docs/API-WHITEPAPER.zh-CN.md`](eink-mcp-gateway/docs/API-WHITEPAPER.zh-CN.md) 与 [`eink-mcp-gateway/codex-spec/openapi.yaml`](eink-mcp-gateway/codex-spec/openapi.yaml)。
+### 准备工作
+
+- 一台 **Ubuntu Linux VPS**，放行 TCP **80 / 443** 端口。
+- 一个公网域名（下面以 `eink.example.com` 为例），添加 **A 记录** 指向 VPS 公网 IP。
+
+### 第 1 步：安装依赖并一键部署
+
+SSH 登录 VPS 后执行：
+
+```bash
+sudo apt update
+sudo apt install -y git python3-flask python3-jsonschema python3-pil gunicorn fonts-noto-cjk caddy
+
+git clone https://github.com/chx818/openeink-stack.git
+cd openeink-stack/eink-mcp-gateway
+
+# 一键安装到 /opt/eink-gateway、创建系统用户、配置 systemd 与 Caddy
+sudo EINK_SITE=eink.example.com sh deploy/install.sh
+```
+
+> `install.sh` 会自动安装并启动 `eink-gateway.service`（API 服务，Gunicorn 单进程 4 线程）、`eink-rules.service`（每 15 秒检查日程规则、每小时拉取天气）和 `caddy`。
+
+### 第 2 步：编辑配置文件
+
+```bash
+sudo nano /etc/eink-gateway/config.json
+```
+
+按自己的网关与屏幕修改（示例文件见 [`eink-mcp-gateway/deploy/config.json`](eink-mcp-gateway/deploy/config.json)）：
+
+- `timezone`：时区，例如 `"Asia/Shanghai"` 或 `"Asia/Hong_Kong"`。
+- `gateways`：定义网关 ID 与站点，例如 `{"gw-office": {"site": "office"}}`。
+- `displays`：登记各屏幕的 `gateway_id`、分辨率、`max_partials_before_full` 等。
+- 可选 `weather`：按站点配置经纬度，例如 `"weather": {"office": {"latitude": 31.23, "longitude": 121.47}}`（未配置时也可直接使用日计划中的天气字段）。
+- 可选 `"share_layouts": true`：在需要参与跨网关共享模板的网关配置中启用。
+
+修改后重启服务：
+
+```bash
+sudo systemctl restart eink-gateway eink-rules
+```
+
+### 第 3 步：签发访问 Token
+
+Token 只会显示一次，请妥善保存（不要粘贴进公开仓库、URL 或聊天记录）；新版服务会热加载原子更新的凭据文件，**签发/轮换/撤销无需重启服务**：
+
+```bash
+# 1. 给网关签发 token（gw-office 必须与 config.json 中的网关 ID 一致）
+sudo python3 /opt/eink-gateway/deploy/token_admin.py issue gw-office
+
+# 2. 给管理后台 /api 或 Muse 客户端签发 token
+sudo python3 /opt/eink-gateway/deploy/token_admin.py issue muse
+
+# 3. 可选：只读监控 token
+sudo python3 /opt/eink-gateway/deploy/token_admin.py issue monitor:gw-office
+
+# 4. 可选：细粒度受限客户端 token
+sudo python3 /opt/eink-gateway/deploy/token_admin.py issue client:planner \
+  --read eink_clock_plan --write eink_clock_note --preview gw-office/stellar-m3
+```
+
+轮换旧 token 时先重新 `issue` 并迁移客户端，再执行 `sudo python3 /opt/eink-gateway/deploy/token_admin.py retire <scope>`；彻底禁用执行 `revoke <scope>`。
+
+### 第 4 步：网关接入 VPS
+
+1. 在本地编译网关前，把 `eink-mcp-gateway/gateway/include/site_config.h` 中的域名改为你的 `eink.example.com`，重新编译烧录 ESP32 / ESP32-S3。
+2. 通过 USB 串口写入 Wi-Fi 与上一步生成的 **gateway token**：
+
+```powershell
+python eink-mcp-gateway/gateway/provision.py COM6
+```
+
+### 第 5 步：验证运行与日常维护
+
+```bash
+# 检查健康状态
+curl -fsS https://eink.example.com/health
+
+# 查看服务状态与实时日志
+sudo systemctl status eink-gateway eink-rules caddy
+sudo journalctl -u eink-gateway -u eink-rules -n 50 --no-pager
+```
+
+- 浏览器打开 `https://eink.example.com/manage` 登录管理后台（查看蓝牙 RSSI、字段与共享模板）。
+- 用示例日计划 [`eink-mcp-gateway/examples/day_plan_2026-12-14.json`](eink-mcp-gateway/examples/day_plan_2026-12-14.json)（把日期改成当天）验证轮询、渲染与 ACK。
+- **关键文件位置**：
+
+| 路径 | 用途 |
+| --- | --- |
+| `/opt/eink-gateway/` | 部署的服务端程序与校验脚本 |
+| `/etc/eink-gateway/config.json` | 站点、网关、屏幕、天气配置 |
+| `/etc/eink-gateway/tokens.json` | Token 哈希文件（`root:eink-gateway`, `0640`） |
+| `/var/lib/eink-gateway/state.sqlite3` | SQLite 持久化数据库（**更新升级时务必保留**） |
+| `/var/log/eink-gateway/audit.log` | API 审计日志（UTC 按日轮换） |
+| `/etc/caddy/Caddyfile` | Caddy HTTPS 反向代理配置 |
+
+- **升级代码**：在 `openeink-stack` 目录执行 `git pull`，进入 `eink-mcp-gateway` 重新运行 `sudo EINK_SITE=eink.example.com sh deploy/install.sh`（不会覆盖已有 `config.json`、`tokens.json` 与 SQLite 数据库）。
+- **自定义渲染字体（可选）**：如需指定额外字体，可在环境变量 `EINK_FONTS_CONFIG` 指向本地 JSON 配置文件，重启 `eink-gateway` 与 `eink-rules`。
+- **进阶参考**：[`eink-mcp-gateway/deploy/ACCEPTANCE.md`](eink-mcp-gateway/deploy/ACCEPTANCE.md)（BBR/FQ 网络调优等）、[`eink-mcp-gateway/docs/API-WHITEPAPER.zh-CN.md`](eink-mcp-gateway/docs/API-WHITEPAPER.zh-CN.md) 与 [`eink-mcp-gateway/codex-spec/openapi.yaml`](eink-mcp-gateway/codex-spec/openapi.yaml)。
 
 ---
 
