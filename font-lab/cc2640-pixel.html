@@ -13,6 +13,7 @@ input,button{font:inherit;padding:10px;border-radius:9px;border:1px solid #ced3c
 input{font-family:"Microsoft YaHei","微软雅黑",sans-serif;font-weight:700;width:100%;display:block;margin:5px 0}button{cursor:pointer;background:#116058;color:white;font-weight:600;border:0}
 button:disabled{opacity:.55;cursor:wait}.actions button{flex:1}.minor{color:#174e47;background:#dce8e0}
 #top{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}output{display:block;min-height:45px;margin-top:12px}
+footer.site-credit{margin:24px 0 0;padding-top:12px;border-top:1px solid rgba(0,0,0,.1);font-size:12px;color:#596866;text-align:center}footer.site-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 </style>
 <main>
 <header><h1>小钟 · 字体试用</h1><button class="minor" id="connect">连接蓝牙</button></header>
@@ -534,7 +535,9 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
-</pre></details></main>
+</pre></details>
+<footer class="site-credit">© 2026 chx818 · <a href="https://github.com/chx818/openeink-stack" target="_blank" rel="noopener noreferrer">OpenEink Stack</a> · GPL-3.0-or-later</footer>
+</main>
 <script>
 'use strict';
 const $=s=>document.querySelector(s), ctx=$('canvas').getContext('2d',{willReadFrequently:true});

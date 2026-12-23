@@ -13,6 +13,7 @@ input,button{font:inherit;padding:10px;border-radius:9px;border:1px solid #ced3c
 input{font-family:"Microsoft YaHei","微软雅黑",sans-serif;font-weight:700;width:100%;display:block;margin:5px 0}button{cursor:pointer;background:#116058;color:white;font-weight:600;border:0}
 button:disabled{opacity:.55;cursor:wait}.actions button{flex:1}.minor{color:#174e47;background:#dce8e0}
 #top{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}output{display:block;min-height:45px;margin-top:12px}
+footer.site-credit{margin:24px 0 0;padding-top:12px;border-top:1px solid rgba(0,0,0,.1);font-size:12px;color:#596866;text-align:center}footer.site-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 </style>
 <main>
 <header><h1>我的小钟</h1><button class="minor" id="connect">连接蓝牙</button></header>
@@ -33,6 +34,7 @@ button:disabled{opacity:.55;cursor:wait}.actions button{flex:1}.minor{color:#174
 <output role="status">写入会覆盖两区，留空可清除对应行。仅校时会保留原内容。</output>
 <button class="minor" id="clean">全刷清残影</button>
 <p>校时后即可断开。换电池后请重新校时。设备没有密码，请只操作自己的小钟。</p>
+<footer class="site-credit">© 2026 chx818 · <a href="https://github.com/chx818/openeink-stack" target="_blank" rel="noopener noreferrer">OpenEink Stack</a> · GPL-3.0-or-later</footer>
 </main>
 <script>
 'use strict';

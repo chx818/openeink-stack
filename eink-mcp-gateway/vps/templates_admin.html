@@ -10,6 +10,7 @@ input,select,textarea{width:100%;padding:7px;border:1px solid #aaa79c;border-rad
 textarea.code{font-family:monospace;min-height:220px}button{margin:5px 5px 0 0;padding:7px 11px;border:1px solid #29483d;background:#fff;color:#183d30;border-radius:5px}
 button:is(:hover,:focus-visible){background:#e1ece5}button.strong{background:#225d4d;color:white}img{display:block;max-width:100%;image-rendering:pixelated;margin:12px 0}
 #status{min-height:1.5em;color:#8b2922;white-space:pre-wrap}small{color:#56594f}@media(max-width:680px){.grid{display:block}}
+footer.site-credit{margin:24px 0 0;padding-top:12px;border-top:1px solid rgba(0,0,0,.1);font-size:12px;color:#596866;text-align:center}footer.site-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 </style>
 <main>
 <h1>墨水屏模板管理</h1>
@@ -124,6 +125,7 @@ button:is(:hover,:focus-visible){background:#e1ece5}button.strong{background:#22
 <label>写入权限<select id="f-write"><option value="1">允许 Muse / REST 更新</option><option value="0">只读</option></select></label>
 </div><button id="field-define">保存字段</button><button id="field-reset">清空表单</button><button id="field-delete" hidden>删除字段</button></details>
 </section>
+<footer class="site-credit">© 2026 chx818 · <a href="https://github.com/chx818/openeink-stack" target="_blank" rel="noopener noreferrer">OpenEink Stack</a> · AGPL-3.0-or-later</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);

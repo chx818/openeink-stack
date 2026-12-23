@@ -65,7 +65,7 @@ reset();
     return head+"""<main><h1>墨水屏模板试排</h1>
 <p>本地演示 · 不连接设备，我的模板仅保存在当前浏览器</p>
 <label>画布<select id="screen"><option value="212">2.13 寸 · 低分 212×104</option><option value="250">2.13 寸 · 高分 250×122</option><option value="400">4.2 寸 · 400×300</option></select></label><br>
-"""+body+'<details id="license"><summary>字体许可</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+html.escape(terms)+'</pre></details></main><script>'+s+'</script></body></html>'
+"""+body+'<details id="license"><summary>字体许可</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+html.escape(terms)+'</pre></details><footer class="site-credit">© 2026 chx818 · <a href="https://github.com/chx818/openeink-stack" target="_blank" rel="noopener noreferrer">OpenEink Stack</a> · GPL-3.0-or-later</footer></main><script>'+s+'</script></body></html>'
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()

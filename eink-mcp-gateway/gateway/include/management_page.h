@@ -140,6 +140,7 @@ constexpr char ManagementPage[] PROGMEM = R"eink(
 #pic-msg{position:sticky;bottom:8px;background:var(--paper);font-weight:600;white-space:pre-wrap}
 #pic-msg:not(:empty){border:1px solid var(--edge);border-radius:8px;padding:10px;background:white}
 @media(max-width:730px){.pic-editor{grid-template-columns:100%;gap:5px;padding:12px}#pic-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#pictures button{font-size:13px}#pic-grid .mini button{font-size:12px}}
+footer.site-credit{margin:24px 0 0;padding-top:12px;border-top:1px solid rgba(0,0,0,.1);font-size:12px;color:#596866;text-align:center}footer.site-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 </style></head><body><main>
 <header><h1>墨水屏网关</h1><button id="sync" type="button">立即同步</button></header>
 <nav id="pages" aria-label="网关功能"><a href="#devices">屏幕</a><a href="#templates">模板管理</a><a href="#pictures">图片管理</a><a href="#fields">字段管理</a><a href="#weather">本地天气</a><a href="#clock">时钟</a><a href="#system-page">网关设置</a></nav>
@@ -356,6 +357,7 @@ constexpr char ManagementPage[] PROGMEM = R"eink(
 <button id="cancel-edit" type="button" hidden>取消编辑</button>
 <small id="edit-info" role="status"></small>
 </form></section>
+<footer class="site-credit">© 2026 chx818 · <a href="https://github.com/chx818/openeink-stack" target="_blank" rel="noopener noreferrer">OpenEink Stack</a> · GPL-3.0-or-later</footer>
 </main>
 <dialog id="om-dialog" style="max-width:min(92vw,410px);border:1px solid #a8b8ba;border-radius:14px;padding:20px">
 <form id="om-form"><h2 id="om-title">局刷策略</h2>

@@ -3,6 +3,7 @@
 <title>墨水屏 · 字段绑定实验</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#163936;background:#eff2ec;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}main{margin:auto;max-width:1170px;padding:38px 22px}h1{font-size:30px;margin:0}h2{font-size:17px;margin:0}small,p{color:#49645f}p{margin:5px 0 20px}header,.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}article,section{border:1px solid #d7dfd7;border-radius:16px;background:white;padding:18px}#grid,.inputs{display:grid;gap:14px}#grid{grid-template-columns:1fr 1fr;margin-top:20px}.inputs{grid-template-columns:repeat(4,1fr);margin:15px 0}label{display:block;min-width:0}label small{display:block;font-size:13px;margin-bottom:5px}input,select,button{font:inherit;color:inherit;border-radius:8px;border:1px solid #c7d2cc;padding:8px;background:white}select,button{cursor:pointer}select,input{min-width:0;width:100%}button{padding:8px 14px}button.primary{background:#155b50;color:white;border-color:#155b50}button:hover{filter:brightness(.94)}.paper{padding:12px 15px;border:5px solid #253b38;border-radius:10px;background:#fbfaf5;margin:14px 0;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:18px;color:#151914;min-height:98px}.paper b{font-size:25px;color:#ad392e;letter-spacing:.5px}.paper span{display:block;font-size:16px;overflow-wrap:anywhere}.muted{font-size:13px;color:#536a64}.line{display:grid;grid-template-columns:124px 1fr;align-items:center;margin-top:8px;gap:6px}.local{padding:6px;color:#4e7066}#msg{font-weight:600;color:#12604f;flex:1;min-width:200px}#msg.error{color:#ad392e}article.hit{outline:2px solid #1f8d76}pre{font-size:13px;white-space:pre-wrap;word-break:break-word}details{margin-top:14px}summary{cursor:pointer}code{font-weight:bold}label code{display:block} @media(max-width:810px){.inputs,#grid{grid-template-columns:1fr}main{padding:20px 12px}.paper{gap:10px;padding:10px}.paper b{font-size:20px}.line{grid-template-columns:106px 1fr}}
+footer.site-credit{margin:24px 0 0;padding-top:12px;border-top:1px solid rgba(0,0,0,.1);font-size:12px;color:#596866;text-align:center}footer.site-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 </style>
 <main><header><h1>一条内容，发到哪些屏？</h1><button id="reset">恢复示例</button></header>
 <p>离线模拟 · 先改「下一项任务」并提交，再把家庭小屏的第一行改成 home_task。只演示文字分发，不连接设备。</p>
@@ -11,6 +12,7 @@
 <details><summary>查看待提交的字段值</summary><pre id="payload"></pre></details></section>
 <div id="grid"></div>
 <p style="margin-top:14px">容量按示例字库估算，ASCII 占半个汉字。正式下发还需逐屏检查字体和像素宽度。屏幕上的时间和本地数据均为示例。</p>
+<footer class="site-credit">© 2026 chx818 · <a href="https://github.com/chx818/openeink-stack" target="_blank" rel="noopener noreferrer">OpenEink Stack</a> · GPL-3.0-or-later</footer>
 </main>
 <script>
 const $=s=>document.querySelector(s);

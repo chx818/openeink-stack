@@ -26,7 +26,8 @@ for cc,src,out in [(True,'cc2640-original.html','cc2640-pixel.html'),(False,'tls
 </select></label></div>
 <small id="hint" role="status"></small>
 <div id="yahei" hidden><small id="fontState">''')
-    page=page.replace('</main>',f'<details><summary>字模来源及许可</summary><small>{credit}。随附的 M3 字模按 SIL OFL 1.1 提供。</small><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">{licenses}</pre></details></main>')
+    anchor='<footer class="site-credit">' if '<footer class="site-credit">' in page else '</main>'
+    page=page.replace(anchor,f'<details><summary>字模来源及许可</summary><small>{credit}。随附的 M3 字模按 SIL OFL 1.1 提供。</small><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">{licenses}</pre></details>'+anchor,1)
     code=Path('pixels.js').read_text(encoding='utf8').replace('@LARGE@',large).replace('@SMALL@',small if cc else '')
     page=page.replace('function preview(){',code+'\nfunction preview(){\n  const errors=[];')
     page=page.replace('      let size=step-2;', '''      if(dots()){
