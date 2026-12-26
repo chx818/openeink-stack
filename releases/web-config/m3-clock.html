@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>我的小钟 · 智控 ZKC21V-N</title>
+<title>我的小钟 · M3 / 智控 ZKC21V-N</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f1e9;color:#172f35;font:16px/1.55 system-ui,sans-serif}
 main{max-width:540px;padding:24px 18px;margin:auto}header,.actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -32,7 +32,7 @@ footer.site-credit{margin:24px 0 0;padding-top:12px;border-top:1px solid rgba(0,
 </style>
 <main>
 <header><h1>我的小钟</h1><button class="minor" id="connect">连接蓝牙</button></header>
-<small id="device">连接蓝牙，选择 ZKC21V- 后六位与自己小钟相符的设备</small>
+<small id="device">连接蓝牙，选择 M3-CLK- 或 ZKC21V- 后六位与自己小钟相符的设备</small>
 <div style="background:#e0ebe2;padding:10px 14px;border-radius:12px;margin-top:12px">
 <header><strong id="volt">电池电压 —</strong><button class="minor" id="measure" disabled>读取状态</button></header>
 <small id="sensor">连接后读取供电电压与设备温度</small></div>
@@ -1445,7 +1445,7 @@ async function measure(){
 async function connect(){
   if(device?.gatt.connected){device.gatt.disconnect();dropped();return '已断开，时钟可独立运行'}
   if(!navigator.bluetooth)throw Error('请用支持蓝牙的浏览器打开本地文件或 HTTPS 页面');
-  device=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'ZKC21V-'}],optionalServices:[service]});
+  device=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'M3-CLK-'},{namePrefix:'ZKC21V-'}],optionalServices:[service]});
   device.addEventListener('gattserverdisconnected',e=>{if(e.target===device)dropped()},{once:true});
   const server=await device.gatt.connect();
   const svc=await server.getPrimaryService(service);

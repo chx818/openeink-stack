@@ -19,7 +19,7 @@
 | `om6626-zkc21v/zkc21v-m3c-app.hex` | OM6626B 智控 ZKC21V-N (`250×122`) | 486,487 | `2866a9038fd0de25a7c7df6e4e9d895309b94a72d8c78a558a308de338e52a9b` | 同上 HEX |
 | `om6626-zkc42v/zkc42v-test.bin` | OM6626B 智控 ZKC42VM-NA 4.2" (`400×300`) | 186,860 | `0ec4f2e5060325b7a55d51b15842b39b8c6dfe345c053173384b384c66719d48` | 已实机验证（全刷 / C2 局刷 / 出厂晶振校准），CRC16 `0x11AB`，起始 `0x004000` |
 | `om6626-zkc42v/zkc42v-test.hex` | OM6626B 智控 ZKC42VM-NA 4.2" (`400×300`) | 525,654 | `92d78166378f716526ae4a3532ed65b005c6f120e5647eadc9b565f7854e2a5c` | 同上 HEX |
-| `web-config/m3-clock.html` | 上述全部 2.13" 平台 | 2,006,277 | `a63cf6e876c9297e880782c3ef444135a20f2994cbcae5b2707290318d14f2ad` | 单文件 Web Bluetooth 配置页（含 OM26 RGB 控制） |
+| `web-config/m3-clock.html` | 上述全部 2.13" 平台 | 2,006,317 | `6a7abad0f1e676a1aa6cf57cd8a4937b7cc0ef0315ceeadb1d21ffc09b3c8144` | 单文件 Web Bluetooth 配置页（同时扫描 `M3-CLK-` / `ZKC21V-`，含 OM26 RGB 控制） |
 
 ## 校验方式（PowerShell）
 

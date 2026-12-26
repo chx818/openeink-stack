@@ -113,3 +113,12 @@ docs/references/
 
 # Legacy handoff raw screenshots / personal mockups inside gateway
 eink-mcp-gateway/examples/**/*.png
+
+# Local OneDrive/cloud sync conflict files & personal signing/debug artifacts
+*-*MacBook*
+*-DESKTOP-*
+*.jks
+*.keystore
+*.p12
+*.apk
+gu440/
